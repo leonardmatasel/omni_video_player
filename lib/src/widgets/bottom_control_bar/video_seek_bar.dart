@@ -74,13 +74,11 @@ class VideoSeekBar extends StatelessWidget {
     return controller.isLive
         ? (showLiveIndicator ? _buildLiveIndicator() : const SizedBox.shrink())
         : (showSeekBar
-              ? ExcludeSemantics(
-                  child: AnimatedBuilder(
-                    animation: controller,
-                    builder: (BuildContext context, Widget? child) {
-                      return _buildSeekBar();
-                    },
-                  ),
+              ? AnimatedBuilder(
+                  animation: controller,
+                  builder: (BuildContext context, Widget? child) {
+                    return _buildSeekBar();
+                  },
                 )
               : const SizedBox.shrink());
   }

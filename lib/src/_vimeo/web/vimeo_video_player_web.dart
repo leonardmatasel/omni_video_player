@@ -33,6 +33,7 @@ class _VimeoVideoPlayerState extends State<VimeoVideoPlayer> {
     // Registra l'iframe nativo
     ui_web.platformViewRegistry.registerViewFactory(_viewId, (int viewId) {
       final iframe = web.HTMLIFrameElement()
+        ..title = 'Vimeo video player'
         ..src =
             'https://player.vimeo.com/video/${widget.videoId}?autoplay=${widget.autoPlay ? 1 : 0}&muted=${widget.mute ? 1 : 0}&controls=1'
         ..style.border = 'none'

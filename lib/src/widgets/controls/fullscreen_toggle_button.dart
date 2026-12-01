@@ -11,7 +11,7 @@ import 'package:omni_video_player/src/widgets/controls/video_control_icon_button
 ///
 /// The [onFullscreenToggled] callback is called with `true` when entering full-screen
 /// and `false` when exiting.
-class FullscreenToggleButton extends StatelessWidget {
+class FullscreenToggleButton extends StatefulWidget {
   /// Creates a fullscreen toggle button.
   const FullscreenToggleButton({
     super.key,
@@ -34,24 +34,71 @@ class FullscreenToggleButton extends StatelessWidget {
   final RouteSettings? routeSettings;
 
   @override
+  State<FullscreenToggleButton> createState() => _FullscreenToggleButtonState();
+}
+
+/// Fullscreens this button opened with the reader or the keys: the focus
+/// follows them in and back out.
+final _openedHere = Expando<bool>();
+
+class _FullscreenToggleButtonState extends State<FullscreenToggleButton> {
+  final FocusNode _focus = FocusNode();
+
+  OmniPlaybackController get _controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // The exit button shows up once the page has grown, and takes the focus.
+    if (_controller.isFullScreen && _openedHere[_controller] == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    final controller = _controller;
+    final entering = !controller.isFullScreen;
+    // Enter or Space press a button that already has the focus; a click doesn't.
+    if (entering &&
+        (MediaQuery.accessibleNavigationOf(context) ||
+            _focus.hasPrimaryFocus)) {
+      _openedHere[controller] = true;
+    }
+    // Entering, this completes once the page is gone.
+    await controller.switchFullScreenMode(
+      context,
+      pageBuilder: widget.fullscreenPageBuilder,
+      onToggle: widget.onFullscreenToggled,
+      routeSettings: widget.routeSettings,
+    );
+    if (!entering || _openedHere[controller] != true) return;
+    _openedHere[controller] = null;
+    if (mounted) _focus.requestFocus();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = OmniVideoPlayerTheme.of(context)!;
 
-    final String semanticLabel = controller.isFullScreen
+    final String semanticLabel = _controller.isFullScreen
         ? theme.accessibility.exitFullscreenButtonLabel
         : theme.accessibility.fullscreenButtonLabel;
 
     return VideoControlIconButton(
       semanticLabel: semanticLabel,
-      icon: controller.isFullScreen
+      focusNode: _focus,
+      icon: _controller.isFullScreen
           ? theme.icons.exitFullScreen
           : theme.icons.fullScreen,
-      onPressed: () => controller.switchFullScreenMode(
-        context,
-        pageBuilder: fullscreenPageBuilder,
-        onToggle: onFullscreenToggled,
-        routeSettings: routeSettings,
-      ),
+      onPressed: _toggle,
     );
   }
 }

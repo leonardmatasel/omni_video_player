@@ -1,80 +1,74 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:omni_video_player/src/utils/accessibility/accessibility_utils.dart';
+import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
-class Accessible extends StatelessWidget {
-  const Accessible({
+/// A tappable area the screen reader announces as a button, on every platform.
+/// With keyboard focus it shows a 2 px ring in the control icon color.
+class Accessible extends StatefulWidget {
+  const Accessible.clickable({
     super.key,
-    this.clickable,
-    this.button,
+    this.label,
     this.expanded,
-    this.excludeSemantics,
     this.selected,
-    this.hint,
-    this.androidTapHint,
-    this.androidLongPressHint,
-    // aggiungere altri parametri utili
+    this.autofocus = false,
+    this.focusNode,
+    this.onTap,
+    this.splashBorderRadius,
     required this.child,
   });
 
-  /// Scorciatoia per creare un widget cliccabile senza usare un Button esplicito
-  Accessible.clickable({
-    super.key,
-    bool explicitButton = false,
-    this.expanded,
-    this.selected,
-    this.excludeSemantics,
-    this.hint,
-    this.androidTapHint,
-    this.androidLongPressHint,
-    VoidCallback? onTap,
-    VoidCallback? onLongPress,
-    BorderRadius? splashBorderRadius,
-    required Widget child,
-  }) : clickable = onTap != null || onLongPress != null,
-       button = explicitButton ? true : null,
-       child = InkWell(
-         borderRadius: splashBorderRadius,
-         onTap: onTap,
-         onLongPress: onLongPress,
-         child: child,
-       );
-
-  /// Su iOS identifica il widget come "button"
-  final bool? clickable;
-
-  /// Identifica il widget come "button" (sia Android che iOS)
-  final bool? button;
-
+  final String? label;
   final bool? expanded;
   final bool? selected;
-  final bool? excludeSemantics;
-
-  final String? hint;
-  final String? androidTapHint;
-  final String? androidLongPressHint;
+  final bool autofocus;
+  final FocusNode? focusNode;
+  final VoidCallback? onTap;
+  final BorderRadius? splashBorderRadius;
   final Widget child;
 
   @override
+  State<Accessible> createState() => _AccessibleState();
+}
+
+class _AccessibleState extends State<Accessible> {
+  bool _showRing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final ring = OmniVideoPlayerTheme.of(context)?.colors.controlButtonIcon;
     return Semantics(
-      button: button ?? (isPlatformIOS ? clickable : null),
-      selected: selected,
-      hint: hint,
-      // non usate su iOS, vedi https://api.flutter.dev/flutter/semantics/SemanticsHintOverrides-class.html
-      onTapHint: androidTapHint,
-      onLongPressHint: androidLongPressHint,
-      // al momento expanded sembra non fare nulla (TalkBack e VoiceOver), quindi lo usiamo in "value"
-      // expanded: expanded,
-      value: expanded != null
-          ? AccessibilityUtils.expansionStateHint(context, expanded!)
-          : null,
-      excludeSemantics: excludeSemantics ?? false,
-      child: child,
+      button: true,
+      selected: widget.selected,
+      label: widget.label,
+      // TalkBack and VoiceOver ignore `expanded`, so the state goes in the value.
+      // The hints are swapped on purpose: collapsedHint reads "Expanded".
+      value: switch (widget.expanded) {
+        true => MaterialLocalizations.of(context).collapsedHint,
+        false => MaterialLocalizations.of(context).expandedHint,
+        null => null,
+      },
+      child: InkWell(
+        borderRadius: widget.splashBorderRadius,
+        onTap: widget.onTap,
+        autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
+        // Like Material focus highlights: keyboard only, not after a touch.
+        onFocusChange: (focused) => setState(
+          () => _showRing =
+              focused &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional,
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: widget.splashBorderRadius,
+            border: _showRing
+                ? Border.all(color: ring ?? Colors.white, width: 2)
+                : null,
+          ),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }
-
-bool get isPlatformIOS => !kIsWeb && Platform.isIOS;

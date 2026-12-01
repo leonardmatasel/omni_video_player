@@ -44,6 +44,8 @@ class PlaybackSpeedMenuButton extends StatelessWidget {
           children: speedList.map((speed) {
             final isSelected = speed == currentSpeed;
             return Accessible.clickable(
+              selected: isSelected,
+              autofocus: isSelected,
               onTap: () {
                 onSpeedSelected(speed);
                 dismissOverlay();
@@ -58,15 +60,17 @@ class PlaybackSpeedMenuButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "${speed}x",
-                      style: TextStyle(
-                        color: isSelected
-                            ? theme.colors.menuTextSelected
-                            : theme.colors.menuText,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                    Flexible(
+                      child: Text(
+                        "${speed}x",
+                        style: TextStyle(
+                          color: isSelected
+                              ? theme.colors.menuTextSelected
+                              : theme.colors.menuText,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
                       ),
                     ),
                     if (isSelected && speedList.length > 1)
@@ -90,12 +94,14 @@ class PlaybackSpeedMenuButton extends StatelessWidget {
     final theme = OmniVideoPlayerTheme.of(context)!;
 
     return OverlayButtonWrapper(
-      childBuilder: (toggleOverlay, expanded) => VideoControlIconButton(
-        semanticLabel: theme.accessibility.playbackSpeedButtonLabel,
-        expanded: expanded,
-        onPressed: toggleOverlay,
-        icon: theme.icons.playbackSpeedButton,
-      ),
+      childBuilder: (toggleOverlay, expanded, focusNode) =>
+          VideoControlIconButton(
+            focusNode: focusNode,
+            semanticLabel: theme.accessibility.playbackSpeedButtonLabel,
+            expanded: expanded,
+            onPressed: toggleOverlay,
+            icon: theme.icons.playbackSpeedButton,
+          ),
       overlayBuilder: (dismissOverlay) => _buildMenu(theme, dismissOverlay),
       onStartInteraction: onStartInteraction,
       onEndInteraction: onEndInteraction,

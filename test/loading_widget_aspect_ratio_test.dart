@@ -129,6 +129,20 @@ void main() {
       await _drainReadinessWatchdog(tester);
     },
   );
+  testWidgets('a custom loader without a name reads the theme loadingLabel', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _player(loadingWidget: const CircularProgressIndicator()),
+    );
+
+    expect(find.semantics.byLabel('Loading video'), findsOne);
+
+    await _drainReadinessWatchdog(tester);
+    handle.dispose();
+  });
+
   group('unbounded height:', () {
     const smallLoader = SizedBox.square(key: _loaderKey, dimension: 20);
 

@@ -4,9 +4,25 @@ import 'package:omni_video_player/omni_video_player/controllers/omni_playback_co
 import 'package:omni_video_player/omni_video_player/models/player_ui_visibility_options.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
+import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_viewport.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_overlay.dart';
+
+/// Builds the fullscreen page, themed as the player it comes from.
+Widget Function(BuildContext) fullscreenPageBuilder(
+  OmniPlaybackController controller,
+  VideoPlayerConfiguration configuration,
+  VideoPlayerCallbacks callbacks,
+) =>
+    (context) => OmniVideoPlayerTheme(
+      data: configuration.playerTheme,
+      child: OmniVideoPlayerFullscreen(
+        controller: controller,
+        configuration: configuration,
+        callbacks: callbacks,
+      ),
+    );
 
 /// A full-screen video player widget that:
 /// - Once grown, locks the orientation to the video and hides the system bars.

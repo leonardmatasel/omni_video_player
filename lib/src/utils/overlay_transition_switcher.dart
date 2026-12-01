@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
 /// A widget that smoothly transitions between child widgets using a fade overlay effect.
 ///
@@ -41,6 +42,7 @@ class OverlayTransitionSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = reduceMotionOf(context) ? Duration.zero : this.duration;
     return AnimatedSwitcher(
       switchOutCurve: CeilCurve(),
       switchInCurve: Curves.ease,

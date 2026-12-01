@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
 /// A reusable widget that smoothly transitions its child's visibility using opacity.
 ///
@@ -49,9 +50,10 @@ class AnimatedFadeVisibility extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final instant = (animateOnInit && visible) || reduceMotionOf(context);
     return AnimatedOpacity(
       opacity: visible ? 1.0 : 0.0,
-      duration: animateOnInit && visible ? Duration.zero : duration,
+      duration: instant ? Duration.zero : duration,
       curve: curve,
       child: IgnorePointer(ignoring: !visible, child: child),
     );

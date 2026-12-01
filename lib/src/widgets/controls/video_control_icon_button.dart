@@ -17,6 +17,8 @@ class VideoControlIconButton extends StatelessWidget {
 
   final bool? expanded;
 
+  final FocusNode? focusNode;
+
   /// Creates a new video control button.
   const VideoControlIconButton({
     super.key,
@@ -24,6 +26,7 @@ class VideoControlIconButton extends StatelessWidget {
     required this.onPressed,
     required this.semanticLabel,
     this.expanded,
+    this.focusNode,
   });
 
   @override
@@ -31,15 +34,21 @@ class VideoControlIconButton extends StatelessWidget {
     final theme = OmniVideoPlayerTheme.of(context)!;
 
     return Accessible.clickable(
-      hint: semanticLabel,
+      label: semanticLabel,
       onTap: onPressed,
       expanded: expanded,
+      focusNode: focusNode,
       splashBorderRadius: BorderRadius.circular(100),
       child: Padding(
-        padding: const EdgeInsets.all(8.0),
+        padding: const EdgeInsets.all(12),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 100),
-          child: Icon(icon, key: ValueKey(icon), color: theme.colors.icon),
+          child: Icon(
+            icon,
+            key: ValueKey(icon),
+            color: theme.colors.icon,
+            size: 24,
+          ),
         ),
       ),
     );

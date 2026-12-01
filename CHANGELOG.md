@@ -1,20 +1,26 @@
 # Unreleased
 
+⚠️ **Breaking changes**
+
+* Removed `VideoPlayerAccessibilityTheme.controlsVisibleLabel`.
+
 ✨ **New Features**
 
-* Fullscreen is no longer a jump: the video grows from its spot in the page to fullscreen while the background fades to black, then the device rotates and the system bars hide; the controls appear once it has settled. Leaving runs the same steps backwards, so the video shrinks back into its spot instead of disappearing. When the player isn't visible in the page (auto fullscreen at start, scrolled away) it fades in and out instead.
+* Accessibility: TalkBack, VoiceOver and web screen readers get named buttons with their state, an adjustable seek bar and modal menus; with a screen reader on, the controls stay visible. New labels in `VideoPlayerAccessibilityTheme`: `loadingLabel`, `thumbnailLabel`, `seekBarLabel`, `volumeSliderLabel`.
+* Keyboard: Space/K, ←/→, ↑/↓, M, F, Esc and Tab between buttons, once the player has the focus.
+* Reduced motion is honoured on Android, iOS and web.
+* Fullscreen grows from the video's spot in the page and shrinks back into it.
 
 ⚠️ **Behaviour change**
 
-* On the YouTube WebView, webm and Vimeo players, `onFullScreenToggled(false)` now fires once the exit has finished, as it already did on native players, and `autoFullScreenAtStart` reports both toggles too.
+* Control bar buttons are 48×48.
+* WebView players fire `onFullScreenToggled(false)` once the exit has finished.
 
 🐛 **Fixes**
 
-* The Android back button out of fullscreen left the YouTube WebView, webm and Vimeo players out of the page, with an empty box in their place.
-* After leaving fullscreen, a vertical swipe on the player in the page could throw and pop the page hosting it.
-* The YouTube WebView no longer pauses on its own while it grows into fullscreen or shrinks back.
-
-* YouTube WebView with `useNativeControls: true`: a tap could show our progress bar without YouTube's play/pause, or the other way round. A tap on the video now shows the bar and restarts its timer, like YouTube's own controls, instead of toggling it, and a touch that slips past the WebView's tap slop moves neither of them. Without native controls a tap still toggles the bar.
+* Android back out of fullscreen no longer leaves WebView players out of the page.
+* A vertical swipe after leaving fullscreen no longer pops the page hosting the player.
+* YouTube WebView: no more pauses while entering or leaving fullscreen, and with native controls a tap shows the bar instead of toggling it.
 
 # 6.1.0
 

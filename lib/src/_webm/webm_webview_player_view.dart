@@ -49,37 +49,40 @@ class _WebmVideoWebViewPlayerViewState
       return Center(child: widget.customLoader);
     }
 
-    return IgnorePointer(
-      ignoring:
-          true, // Imposta a false se vuoi che i controlli nativi HTML funzionino, true se usi overlay Flutter
-      child: InAppWebView(
-        initialData: InAppWebViewInitialData(
-          data: _htmlContent!,
-          encoding: 'utf-8',
-          mimeType: 'text/html',
-          baseUrl: widget.controller.isFile ? WebUri("file://") : null,
+    // The controls are ours: the page stays out of the screen reader.
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        ignoring:
+            true, // Imposta a false se vuoi che i controlli nativi HTML funzionino, true se usi overlay Flutter
+        child: InAppWebView(
+          initialData: InAppWebViewInitialData(
+            data: _htmlContent!,
+            encoding: 'utf-8',
+            mimeType: 'text/html',
+            baseUrl: widget.controller.isFile ? WebUri("file://") : null,
+          ),
+          initialSettings: InAppWebViewSettings(
+            allowFileAccessFromFileURLs: true,
+            allowUniversalAccessFromFileURLs: true,
+            mediaPlaybackRequiresUserGesture: false,
+            allowsInlineMediaPlayback: true, // Fondamentale per iOS
+            useHybridComposition: false,
+            useWideViewPort: false,
+            transparentBackground: true,
+            disableContextMenu: true,
+            supportZoom: false,
+            disableHorizontalScroll: true,
+            disableVerticalScroll: true,
+            allowsAirPlayForMediaPlayback: true,
+            allowsPictureInPictureMediaPlayback: true,
+            allowBackgroundAudioPlaying: false,
+            // Disable text selection / the iOS text-interaction callout.
+            isTextInteractionEnabled: false,
+          ),
+          onWebViewCreated: (webViewController) {
+            widget.controller.setWebViewController(webViewController);
+          },
         ),
-        initialSettings: InAppWebViewSettings(
-          allowFileAccessFromFileURLs: true,
-          allowUniversalAccessFromFileURLs: true,
-          mediaPlaybackRequiresUserGesture: false,
-          allowsInlineMediaPlayback: true, // Fondamentale per iOS
-          useHybridComposition: false,
-          useWideViewPort: false,
-          transparentBackground: true,
-          disableContextMenu: true,
-          supportZoom: false,
-          disableHorizontalScroll: true,
-          disableVerticalScroll: true,
-          allowsAirPlayForMediaPlayback: true,
-          allowsPictureInPictureMediaPlayback: true,
-          allowBackgroundAudioPlaying: false,
-          // Disable text selection / the iOS text-interaction callout.
-          isTextInteractionEnabled: false,
-        ),
-        onWebViewCreated: (webViewController) {
-          widget.controller.setWebViewController(webViewController);
-        },
       ),
     );
   }

@@ -68,6 +68,8 @@ class VideoQualityMenuButton extends StatelessWidget {
               : qualityList!.map((quality) {
                   final isSelected = quality == currentQuality;
                   return Accessible.clickable(
+                    selected: isSelected,
+                    autofocus: isSelected,
                     onTap: () {
                       onQualitySelected(quality);
                       dismissOverlay();
@@ -82,15 +84,17 @@ class VideoQualityMenuButton extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            quality.qualityString,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? theme.colors.menuTextSelected
-                                  : theme.colors.menuText,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                          Flexible(
+                            child: Text(
+                              quality.qualityString,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? theme.colors.menuTextSelected
+                                    : theme.colors.menuText,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
                             ),
                           ),
                           if (isSelected && qualityList!.length > 1)
@@ -114,12 +118,14 @@ class VideoQualityMenuButton extends StatelessWidget {
     final theme = OmniVideoPlayerTheme.of(context)!;
 
     return OverlayButtonWrapper(
-      childBuilder: (toggleOverlay, expanded) => VideoControlIconButton(
-        semanticLabel: theme.accessibility.qualityButtonLabel,
-        expanded: expanded,
-        onPressed: toggleOverlay,
-        icon: theme.icons.qualityChangeButton,
-      ),
+      childBuilder: (toggleOverlay, expanded, focusNode) =>
+          VideoControlIconButton(
+            focusNode: focusNode,
+            semanticLabel: theme.accessibility.qualityButtonLabel,
+            expanded: expanded,
+            onPressed: toggleOverlay,
+            icon: theme.icons.qualityChangeButton,
+          ),
       overlayBuilder: (dismissOverlay) => _buildMenu(theme, dismissOverlay),
       onStartInteraction: onStartInteraction,
       onEndInteraction: onEndInteraction,

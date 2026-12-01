@@ -127,96 +127,100 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
     }
 
     final native = widget.controller.usesNativeCenterControls;
-    return IgnorePointer(
-      ignoring:
-          !native, // native mode: iframe interactive (YouTube handles taps)
-      child: InAppWebView(
-        // Native mode the iframe is live, and a platform view left to itself
-        // claims every touch. Hand it the taps it needs (play/pause, YouTube's
-        // double-tap) and nothing else, so a pinch stays with Flutter.
-        gestureRecognizers: native
-            ? <Factory<OneSequenceGestureRecognizer>>{
-                Factory(() => TapGestureRecognizer()),
-              }
-            : null,
-        initialData: InAppWebViewInitialData(
-          data: _htmlContent!,
-          encoding: 'utf-8',
-          baseUrl: WebUri.uri(Uri.https('youtube-nocookie.com')),
-          mimeType: 'text/html',
+    // With our controls, or with the reader on, the page offers it nothing.
+    return ExcludeSemantics(
+      excluding: !native || MediaQuery.accessibleNavigationOf(context),
+      child: IgnorePointer(
+        ignoring:
+            !native, // native mode: iframe interactive (YouTube handles taps)
+        child: InAppWebView(
+          // Native mode the iframe is live, and a platform view left to itself
+          // claims every touch. Hand it the taps it needs (play/pause, YouTube's
+          // double-tap) and nothing else, so a pinch stays with Flutter.
+          gestureRecognizers: native
+              ? <Factory<OneSequenceGestureRecognizer>>{
+                  Factory(() => TapGestureRecognizer()),
+                }
+              : null,
+          initialData: InAppWebViewInitialData(
+            data: _htmlContent!,
+            encoding: 'utf-8',
+            baseUrl: WebUri.uri(Uri.https('youtube-nocookie.com')),
+            mimeType: 'text/html',
+          ),
+          initialSettings: InAppWebViewSettings(
+            mediaPlaybackRequiresUserGesture: false,
+            allowsInlineMediaPlayback: true,
+            // Keep texture-based composition (not hybrid): hybrid composition
+            // composites the WebView in the native view hierarchy, and with the
+            // Flutter controls overlaid on top it forces per-frame texture copies
+            // that make YouTube playback stutter.
+            useHybridComposition: false,
+            useWideViewPort: false,
+            transparentBackground: false,
+            disableContextMenu: true,
+            supportZoom: false,
+            disableHorizontalScroll: true,
+            disableVerticalScroll: true,
+            allowsAirPlayForMediaPlayback: true,
+            allowsPictureInPictureMediaPlayback: true,
+            userAgent: '',
+            useShouldOverrideUrlLoading: true,
+            supportMultipleWindows: false,
+            javaScriptCanOpenWindowsAutomatically: false,
+            // Disable text selection / the iOS text-interaction callout
+            // (copy, look up, translate, transcribe) at the WebView level, so it
+            // also covers the cross-origin iframe that CSS can't reach.
+            isTextInteractionEnabled: false,
+          ),
+          onWebViewCreated: (webViewController) {
+            widget.controller.setWebViewController(webViewController);
+          },
+          // YouTube serves some sub-resources (e.g. video streams) behind certs
+          // whose CN doesn't match the host (ERR_CERT_COMMON_NAME_INVALID /
+          // net_error -200). Without a handler the WebView stalls on the SSL
+          // challenge until it times out, freezing playback. Proceed only for
+          // trusted Google/YouTube hosts; cancel anything else so normal TLS
+          // validation still applies.
+          onReceivedServerTrustAuthRequest: (controller, challenge) async {
+            const trustedHosts = [
+              'youtube-nocookie.com',
+              'youtube.com',
+              'google.com',
+              'googlevideo.com',
+              'ytimg.com',
+              'gstatic.com',
+              'googleapis.com',
+            ];
+            final host = challenge.protectionSpace.host;
+            final isTrusted = trustedHosts.any(
+              (h) => host == h || host.endsWith('.$h'),
+            );
+            return ServerTrustAuthResponse(
+              action: isTrusted
+                  ? ServerTrustAuthResponseAction.PROCEED
+                  : ServerTrustAuthResponseAction.CANCEL,
+            );
+          },
+          onLoadStart: (_, _) => widget.controller.isReady = false,
+          onLoadStop: (_, _) => widget.controller.isReady = false,
+          onProgressChanged: (_, progress) =>
+              widget.controller.isBuffering = progress != 100,
+          shouldOverrideUrlLoading: (controller, navigationAction) async {
+            final uri = navigationAction.request.url;
+            final isMainFrame = navigationAction.isForMainFrame;
+            if (_isAllowedNavigation(uri, isMainFrame)) {
+              return NavigationActionPolicy.ALLOW;
+            }
+            if (uri != null) _webViewConfig.onExternalLink?.call(uri);
+            return NavigationActionPolicy.CANCEL;
+          },
+          onCreateWindow: (controller, createWindowAction) async {
+            final uri = createWindowAction.request.url;
+            if (uri != null) _webViewConfig.onExternalLink?.call(uri);
+            return false; // block popups
+          },
         ),
-        initialSettings: InAppWebViewSettings(
-          mediaPlaybackRequiresUserGesture: false,
-          allowsInlineMediaPlayback: true,
-          // Keep texture-based composition (not hybrid): hybrid composition
-          // composites the WebView in the native view hierarchy, and with the
-          // Flutter controls overlaid on top it forces per-frame texture copies
-          // that make YouTube playback stutter.
-          useHybridComposition: false,
-          useWideViewPort: false,
-          transparentBackground: false,
-          disableContextMenu: true,
-          supportZoom: false,
-          disableHorizontalScroll: true,
-          disableVerticalScroll: true,
-          allowsAirPlayForMediaPlayback: true,
-          allowsPictureInPictureMediaPlayback: true,
-          userAgent: '',
-          useShouldOverrideUrlLoading: true,
-          supportMultipleWindows: false,
-          javaScriptCanOpenWindowsAutomatically: false,
-          // Disable text selection / the iOS text-interaction callout
-          // (copy, look up, translate, transcribe) at the WebView level, so it
-          // also covers the cross-origin iframe that CSS can't reach.
-          isTextInteractionEnabled: false,
-        ),
-        onWebViewCreated: (webViewController) {
-          widget.controller.setWebViewController(webViewController);
-        },
-        // YouTube serves some sub-resources (e.g. video streams) behind certs
-        // whose CN doesn't match the host (ERR_CERT_COMMON_NAME_INVALID /
-        // net_error -200). Without a handler the WebView stalls on the SSL
-        // challenge until it times out, freezing playback. Proceed only for
-        // trusted Google/YouTube hosts; cancel anything else so normal TLS
-        // validation still applies.
-        onReceivedServerTrustAuthRequest: (controller, challenge) async {
-          const trustedHosts = [
-            'youtube-nocookie.com',
-            'youtube.com',
-            'google.com',
-            'googlevideo.com',
-            'ytimg.com',
-            'gstatic.com',
-            'googleapis.com',
-          ];
-          final host = challenge.protectionSpace.host;
-          final isTrusted = trustedHosts.any(
-            (h) => host == h || host.endsWith('.$h'),
-          );
-          return ServerTrustAuthResponse(
-            action: isTrusted
-                ? ServerTrustAuthResponseAction.PROCEED
-                : ServerTrustAuthResponseAction.CANCEL,
-          );
-        },
-        onLoadStart: (_, _) => widget.controller.isReady = false,
-        onLoadStop: (_, _) => widget.controller.isReady = false,
-        onProgressChanged: (_, progress) =>
-            widget.controller.isBuffering = progress != 100,
-        shouldOverrideUrlLoading: (controller, navigationAction) async {
-          final uri = navigationAction.request.url;
-          final isMainFrame = navigationAction.isForMainFrame;
-          if (_isAllowedNavigation(uri, isMainFrame)) {
-            return NavigationActionPolicy.ALLOW;
-          }
-          if (uri != null) _webViewConfig.onExternalLink?.call(uri);
-          return NavigationActionPolicy.CANCEL;
-        },
-        onCreateWindow: (controller, createWindowAction) async {
-          final uri = createWindowAction.request.url;
-          if (uri != null) _webViewConfig.onExternalLink?.call(uri);
-          return false; // block popups
-        },
       ),
     );
   }

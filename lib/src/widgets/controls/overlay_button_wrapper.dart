@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Widget wrapper generico per overlay legati a un pulsante
 class OverlayButtonWrapper extends StatefulWidget {
@@ -12,8 +13,13 @@ class OverlayButtonWrapper extends StatefulWidget {
     this.followerAnchor = Alignment.bottomCenter,
   });
 
-  /// Builder del pulsante: riceve toggleOverlay
-  final Widget Function(VoidCallback toggleOverlay, bool expanded) childBuilder;
+  /// Builds the button; [focusNode] gets the focus back when the panel closes.
+  final Widget Function(
+    VoidCallback toggleOverlay,
+    bool expanded,
+    FocusNode focusNode,
+  )
+  childBuilder;
 
   /// Builder dell'overlay, riceve una funzione dismiss per chiuderlo
   final Widget Function(VoidCallback dismissOverlay) overlayBuilder;
@@ -32,9 +38,16 @@ class OverlayButtonWrapper extends StatefulWidget {
 class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
   final LayerLink _layerLink = LayerLink();
   OverlayEntry? _overlayEntry;
+  final FocusNode _buttonFocus = FocusNode();
+  FocusNode? _focusBeforeOpen;
+  bool _openedWithReader = false;
+
   void _dismissOverlay() {
     _overlayEntry?.remove();
     _overlayEntry = null;
+    // The reader goes back to the button; touch and keys to where they were.
+    (_openedWithReader ? _buttonFocus : _focusBeforeOpen)?.requestFocus();
+    _focusBeforeOpen = null;
     widget.onEndInteraction();
     setState(() {});
   }
@@ -45,17 +58,19 @@ class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
       return;
     }
 
+    _focusBeforeOpen = FocusManager.instance.primaryFocus;
+    _openedWithReader = MediaQuery.accessibleNavigationOf(context);
     _overlayEntry = OverlayEntry(
       builder: (context) {
         return Stack(
           children: [
-            // Cattura i tocchi fuori dall'overlay
+            // Closes on a tap outside; the reader sees only the panel and Dismiss.
             Positioned.fill(
-              child: ExcludeSemantics(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onTap: _dismissOverlay,
-                ),
+              child: ModalBarrier(
+                onDismiss: _dismissOverlay,
+                semanticsLabel: MaterialLocalizations.of(
+                  context,
+                ).modalBarrierDismissLabel,
               ),
             ),
             CompositedTransformFollower(
@@ -65,7 +80,29 @@ class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
               followerAnchor: widget.followerAnchor,
               child: Material(
                 color: Colors.transparent,
-                child: widget.overlayBuilder(_dismissOverlay),
+                // Web maps the arrows to scrolling: here they move between items.
+                child: Shortcuts(
+                  shortcuts: const {
+                    SingleActivator(LogicalKeyboardKey.arrowUp):
+                        DirectionalFocusIntent(TraversalDirection.up),
+                    SingleActivator(LogicalKeyboardKey.arrowDown):
+                        DirectionalFocusIntent(TraversalDirection.down),
+                    SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+                  },
+                  child: Actions(
+                    actions: {
+                      DismissIntent: CallbackAction<DismissIntent>(
+                        onInvoke: (_) => _dismissOverlay(),
+                      ),
+                    },
+                    child: FocusScope(
+                      child: InheritedTheme.captureAll(
+                        this.context,
+                        widget.overlayBuilder(_dismissOverlay),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -80,7 +117,11 @@ class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
 
   @override
   void dispose() {
-    _overlayEntry?.remove();
+    if (_overlayEntry != null) {
+      _overlayEntry!.remove();
+      widget.onEndInteraction();
+    }
+    _buttonFocus.dispose();
     super.dispose();
   }
 
@@ -88,7 +129,11 @@ class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
   Widget build(BuildContext context) {
     return CompositedTransformTarget(
       link: _layerLink,
-      child: widget.childBuilder(_toggleOverlay, _overlayEntry != null),
+      child: widget.childBuilder(
+        _toggleOverlay,
+        _overlayEntry != null,
+        _buttonFocus,
+      ),
     );
   }
 }

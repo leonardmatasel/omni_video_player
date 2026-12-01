@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_overlay.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
 /// Opens [page] as the topmost entry of the Overlay that hosts the caller, with
 /// an empty route behind it that keeps pop and the back button.
@@ -12,7 +13,8 @@ import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_ove
 /// a banner, a PiP — would cover fullscreen.
 ///
 /// The page grows from the inline player around [context] and shrinks back
-/// into it; with no inline player on screen it fades. Completes once it is gone.
+/// into it; with no inline player on screen it fades, and with
+/// animations off ([reduceMotionOf]) it just appears. Completes once it is gone.
 /// One thing at a time: growth, system UI (see [onFullscreenSettled]), controls,
 /// and the other way round on exit.
 ///
@@ -25,7 +27,12 @@ Future<void> openFullscreen(
   RouteSettings? routeSettings,
   VoidCallback? onShrink,
 }) async {
-  final route = _FullscreenRoute(routeSettings, onShrink);
+  final instant = reduceMotionOf(context);
+  final route = _FullscreenRoute(
+    routeSettings,
+    onShrink,
+    instant ? Duration.zero : const Duration(milliseconds: 300),
+  );
   final inline = context
       .findAncestorStateOfType<State<OmniVideoPlayerControlsOverlay>>();
   final entry = OverlayEntry(
@@ -66,10 +73,12 @@ void onFullscreenSettled(
 }
 
 class _FullscreenRoute extends PageRouteBuilder<void> {
-  _FullscreenRoute(RouteSettings? settings, this.onShrink)
+  _FullscreenRoute(RouteSettings? settings, this.onShrink, Duration duration)
     : super(
         settings: settings,
         pageBuilder: (_, _, _) => const SizedBox.shrink(),
+        transitionDuration: duration,
+        reverseTransitionDuration: duration,
       );
 
   // Not [animation]: the HeroController holds that one complete for the first
@@ -142,6 +151,13 @@ class _GrowthState extends State<_Growth> {
     super.initState();
     widget.route.onLeave = _leave;
     _progress.addStatusListener(_onProgress);
+    // A growth of zero length is complete before this state exists. After the
+    // first frame, so that the page has called [onFullscreenSettled].
+    if (_progress.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _onProgress(_progress.status),
+      );
+    }
   }
 
   @override

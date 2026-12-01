@@ -35,6 +35,9 @@ class _PlaybackControlsVisibilityManagerState
     extends State<PlaybackControlsVisibilityManager> {
   bool _areControlsVisible = true;
   bool _isCurrentlyPlaying = false;
+  bool _screenReaderOn = false;
+  // Focus or a drag holds the controls: no restart arms the timer.
+  bool _autoHidePaused = false;
 
   Timer? _autoHideTimer;
 
@@ -57,6 +60,17 @@ class _PlaybackControlsVisibilityManagerState
     }
   }
 
+  // A screen reader keeps the controls: hidden, they leave its tree.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screenReaderOn = MediaQuery.accessibleNavigationOf(context);
+    if (screenReaderOn == _screenReaderOn) return;
+    _screenReaderOn = screenReaderOn;
+    _areControlsVisible = true;
+    _restartAutoHideTimer();
+  }
+
   @override
   void didUpdateWidget(covariant PlaybackControlsVisibilityManager oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -65,6 +79,9 @@ class _PlaybackControlsVisibilityManagerState
 
   void _toggleVisibility() {
     if (_controller.isFinished && _controller.isSeeking) return;
+    if (_screenReaderOn) return;
+    // Touch and mouse are the way out of a pause left behind.
+    _autoHidePaused = false;
 
     final wasVisible = _areControlsVisible;
     _setControlsVisibility(!wasVisible);
@@ -83,6 +100,7 @@ class _PlaybackControlsVisibilityManagerState
 
   void _restartAutoHideTimer() {
     _autoHideTimer?.cancel();
+    if (_screenReaderOn || !_isCurrentlyPlaying || _autoHidePaused) return;
 
     _autoHideTimer = Timer(_persistenceDuration, () {
       if (mounted && _areControlsVisible) {
@@ -108,6 +126,7 @@ class _PlaybackControlsVisibilityManagerState
   }
 
   void _pauseAutoHideTimer() {
+    _autoHidePaused = true;
     _autoHideTimer?.cancel();
     if (!_areControlsVisible) {
       _setControlsVisibility(true);
@@ -115,6 +134,7 @@ class _PlaybackControlsVisibilityManagerState
   }
 
   void _resumeAutoHideTimer() {
+    _autoHidePaused = false;
     if (_isCurrentlyPlaying) {
       _restartAutoHideTimer();
     }

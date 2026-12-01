@@ -2,11 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/player_ui_visibility_options.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
+import 'package:omni_video_player/src/_core/omni_video_player_fullscreen.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:omni_video_player/src/utils/conditional_parent.dart';
 import 'package:omni_video_player/src/widgets/playback_controls_visibility_manager.dart';
@@ -14,7 +16,10 @@ import 'package:omni_video_player/src/widgets/playback_center_button.dart';
 import 'package:omni_video_player/src/widgets/opaque_control_surfaces.dart';
 import 'package:omni_video_player/src/widgets/bottom_control_bar/gradient_bottom_control_bar.dart';
 import 'package:omni_video_player/src/widgets/bottom_control_bar/video_playback_control_bar.dart';
+import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 import '../../widgets/indicators/animated_skip_indicator.dart';
+import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// Overlay widget managing playback controls, gestures, and skip indicators.
 ///
@@ -56,12 +61,18 @@ class _OmniVideoPlayerControlsOverlayState
   SkipDirection? _skipDirection;
   int _skipSeconds = 0;
   late final AnimationController _animationController;
-  late final FocusNode _focusKeyboard = FocusNode();
+  final _focusNode = FocusNode(debugLabel: 'OmniVideoPlayerControls');
   _TapInteractionState _tapState = _TapInteractionState.idle;
+
+  /// Keyboard focus inside the controls, and a menu, drag or tap holding them.
+  bool _controlsFocused = false;
+  bool _interacting = false;
 
   static const _skipDurations = [5, 10, 30];
   static const _skipFadeDuration = Duration(milliseconds: 500);
   static const _skipAnimationDuration = Duration(milliseconds: 2500);
+  static const _keySeekSeconds = 5;
+  static const _keyVolumeStep = 0.1;
 
   double _scale = 1.0;
   double _baseScale = 1.0;
@@ -78,12 +89,12 @@ class _OmniVideoPlayerControlsOverlayState
       vsync: this,
       duration: _skipAnimationDuration,
     );
-    _focusKeyboard.requestFocus();
   }
 
   @override
   void dispose() {
     _animationController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -181,7 +192,7 @@ class _OmniVideoPlayerControlsOverlayState
         widget.isFullScreenDisplay &&
         _scale == 1;
 
-    return AnimatedBuilder(
+    final controls = AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
         return PlaybackControlsVisibilityManager(
@@ -222,21 +233,25 @@ class _OmniVideoPlayerControlsOverlayState
                   theme: theme,
                   areOverlayVisible: areOverlayVisible,
                   isButtonVisible: isButtonVisible,
-                  onStartInteraction: pauseTimer,
-                  onEndInteraction: resumeTimer,
+                  onStartInteraction: () {
+                    _interacting = true;
+                    pauseTimer();
+                  },
+                  onEndInteraction: () {
+                    _interacting = false;
+                    if (!_controlsFocused) resumeTimer();
+                  },
                 );
 
-                return Semantics(
-                  label: theme.accessibility.controlsVisibleLabel,
-                  toggled: isButtonVisible,
-                  container: true,
-                  explicitChildNodes: false,
-                  child: MouseRegion(
+                return _focusable(
+                  MouseRegion(
                     onHover: (_) {
                       // Show controls when the mouse moves over the player
                       if (!areControlsVisible) toggle();
                     },
                     child: GestureDetector(
+                      // The reader always has the controls: no toggle to offer.
+                      excludeFromSemantics: true,
                       behavior: native
                           ? HitTestBehavior.deferToChild
                           : HitTestBehavior.opaque,
@@ -268,7 +283,21 @@ class _OmniVideoPlayerControlsOverlayState
                           : null,
                       child: OpaqueControlSurfaces(
                         opaque: widget.controller.requiresOpaqueControlButtons,
-                        child: Stack(children: layers),
+                        // Tab reaches hidden controls too: focus shows them.
+                        child: Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          includeSemantics: false,
+                          onFocusChange: (focused) {
+                            _controlsFocused = focused;
+                            if (focused) {
+                              pauseTimer();
+                            } else if (!_interacting) {
+                              resumeTimer();
+                            }
+                          },
+                          child: Stack(children: layers),
+                        ),
                       ),
                     ),
                   ),
@@ -277,7 +306,120 @@ class _OmniVideoPlayerControlsOverlayState
         );
       },
     );
+    return _withKeyboard(controls);
   }
+
+  // ⌨️ KEYBOARD ----------------------------------------------------------------
+
+  /// Player keys, live only while the focus is on the overlay or inside it,
+  /// taken with Tab or a click. Space on a focused button presses the button.
+  /// Outside the controller's rebuilds: nothing here changes with playback.
+  Widget _withKeyboard(Widget child) {
+    final ctrl = widget.controller;
+    final config = widget.configuration;
+    final canSeek =
+        config.videoSourceConfiguration.allowSeeking && ctrl.supportsSeek;
+    return Shortcuts(
+      shortcuts: {
+        const SingleActivator(LogicalKeyboardKey.space): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.keyK): VoidCallbackIntent(
+          _togglePlayback,
+        ),
+        if (canSeek) ...{
+          const SingleActivator(LogicalKeyboardKey.arrowLeft):
+              VoidCallbackIntent(() => _seekBy(-_keySeekSeconds)),
+          const SingleActivator(LogicalKeyboardKey.arrowRight):
+              VoidCallbackIntent(() => _seekBy(_keySeekSeconds)),
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowUp): VoidCallbackIntent(
+          () => _volumeBy(_keyVolumeStep),
+        ),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): VoidCallbackIntent(
+          () => _volumeBy(-_keyVolumeStep),
+        ),
+        const SingleActivator(LogicalKeyboardKey.keyM): VoidCallbackIntent(
+          _toggleMute,
+        ),
+        if (config.playerUIVisibilityOptions.showFullScreenButton)
+          const SingleActivator(LogicalKeyboardKey.keyF): VoidCallbackIntent(
+            _toggleFullScreen,
+          ),
+        if (widget.isFullScreenDisplay)
+          const SingleActivator(LogicalKeyboardKey.escape): VoidCallbackIntent(
+            _toggleFullScreen,
+          ),
+      },
+      // Above the controls' semantics node: its own would land on the parent.
+      includeSemantics: false,
+      child: Actions(
+        actions: {
+          // A focused button finds its own ActivateIntent first.
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) => _togglePlayback(),
+          ),
+          VoidCallbackIntent: VoidCallbackAction(),
+        },
+        child: child,
+      ),
+    );
+  }
+
+  Widget _focusable(Widget child) => Focus(
+    focusNode: _focusNode,
+    // Keys only: the reader reaches the buttons, not the area.
+    includeSemantics: false,
+    // The fullscreen route opens with the keys, so Esc closes it.
+    autofocus: widget.isFullScreenDisplay,
+    child: Listener(
+      onPointerDown: (_) {
+        if (!_focusNode.hasPrimaryFocus) _focusNode.requestFocus();
+      },
+      child: child,
+    ),
+  );
+
+  void _togglePlayback() => togglePlayback(
+    widget.controller,
+    autoMuteOnStart:
+        widget.configuration.videoSourceConfiguration.autoMuteOnStart,
+    showReplayButton:
+        widget.configuration.playerUIVisibilityOptions.showReplayButton,
+    onReplay: widget.callbacks.onReplay,
+  );
+
+  void _seekBy(int seconds) {
+    final ctrl = widget.controller;
+    final ms = (ctrl.currentPosition.inMilliseconds + seconds * 1000).clamp(
+      0,
+      ctrl.duration.inMilliseconds,
+    );
+    ctrl.seekTo(Duration(milliseconds: ms));
+  }
+
+  void _volumeBy(double step) {
+    final ctrl = widget.controller;
+    final value = (ctrl.volume + step).clamp(0.0, 1.0);
+    // Like the volume slider: raising it from mute reports the unmute.
+    if (ctrl.isMuted && value > 0) widget.callbacks.onMuteToggled?.call(false);
+    ctrl.volume = value;
+  }
+
+  void _toggleMute() {
+    widget.controller.toggleMute();
+    widget.callbacks.onMuteToggled?.call(widget.controller.volume == 0);
+  }
+
+  void _toggleFullScreen() => widget.controller.switchFullScreenMode(
+    context,
+    pageBuilder: fullscreenPageBuilder(
+      widget.controller,
+      widget.configuration,
+      widget.callbacks,
+    ),
+    onToggle: widget.callbacks.onFullScreenToggled,
+    routeSettings:
+        widget.configuration.playerUIVisibilityOptions.fullscreenRouteSettings,
+  );
 
   // 🧱 LAYER BUILDERS ----------------------------------------------------------
 
@@ -316,6 +458,7 @@ class _OmniVideoPlayerControlsOverlayState
     // The fullscreen controls show up once the page has grown, and go first.
     if (isFullscreenMoving(context)) return [video];
 
+    final screenReader = MediaQuery.accessibleNavigationOf(context);
     final layers = <Widget>[
       video,
       // Native mode: observe taps over the video WITHOUT consuming them, so the
@@ -359,10 +502,17 @@ class _OmniVideoPlayerControlsOverlayState
         Positioned.fill(
           child: Align(
             alignment: Alignment.center,
-            child: widget.configuration.customPlayerWidgets.loadingWidget,
+            child: LoadingSemantics(
+              child: widget.configuration.customPlayerWidgets.loadingWidget,
+            ),
           ),
         ),
-      Positioned.fill(child: _buildCenterButton(isButtonVisible)),
+      Positioned.fill(
+        child: ExcludeSemantics(
+          excluding: screenReader,
+          child: _buildCenterButton(isButtonVisible),
+        ),
+      ),
     ];
 
     // Add custom overlay layers from configuration
@@ -386,6 +536,32 @@ class _OmniVideoPlayerControlsOverlayState
           ),
         );
       }
+    }
+
+    // With the reader the whole area is play/pause, under every other layer,
+    // only when a tap does something.
+    final opts = widget.configuration.playerUIVisibilityOptions;
+    final showReplay = opts.showReplayButton;
+    if (screenReader &&
+        (ctrl.isFullScreen || opts.showPlayPauseReplayButton) &&
+        ctrl.isReady &&
+        !(ctrl.isFinished && !showReplay)) {
+      layers.insert(
+        1,
+        Positioned.fill(
+          child: Semantics(
+            container: true,
+            button: true,
+            label: playPauseLabel(
+              theme.accessibility,
+              ctrl,
+              showReplayButton: showReplay,
+            ),
+            onTap: _togglePlayback,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      );
     }
 
     return layers;
@@ -415,7 +591,7 @@ class _OmniVideoPlayerControlsOverlayState
   );
 
   Widget _buildSkipIndicator() => AnimatedSwitcher(
-    duration: _skipFadeDuration,
+    duration: reduceMotionOf(context) ? Duration.zero : _skipFadeDuration,
     child:
         _skipDirection != null &&
             (_tapState == _TapInteractionState.doubleTapForward ||
@@ -523,11 +699,7 @@ class _OmniVideoPlayerControlsOverlayState
 
   void _handleVerticalDrag(DragUpdateDetails details) {
     if (details.primaryDelta != null && details.primaryDelta!.abs() > 10) {
-      widget.controller.switchFullScreenMode(
-        context,
-        pageBuilder: null,
-        onToggle: widget.callbacks.onFullScreenToggled,
-      );
+      _toggleFullScreen();
     }
   }
 }

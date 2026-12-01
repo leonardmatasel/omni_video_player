@@ -468,10 +468,6 @@ class VideoPlayerAccessibilityTheme {
   /// Semantic label for the playback speed button.
   final String playbackSpeedButtonLabel;
 
-  /// Semantic label base for the controls visibility state.
-  /// The actual label will depend on whether controls are visible or hidden.
-  final String controlsVisibleLabel;
-
   /// Semantic label for the replay button when the video has finished.
   final String replayButtonLabel;
 
@@ -480,6 +476,18 @@ class VideoPlayerAccessibilityTheme {
 
   /// Semantic label for the button that skips to the previous track.
   final String previousTrackLabel;
+
+  /// Semantic label for the loading indicator.
+  final String loadingLabel;
+
+  /// Semantic label for the video thumbnail.
+  final String thumbnailLabel;
+
+  /// Semantic label for the seek bar; its value reads `position / duration`.
+  final String seekBarLabel;
+
+  /// Semantic label for the volume slider on web.
+  final String volumeSliderLabel;
 
   const VideoPlayerAccessibilityTheme({
     this.playButtonLabel = 'Play video',
@@ -490,10 +498,13 @@ class VideoPlayerAccessibilityTheme {
     this.unmuteButtonLabel = 'Unmute audio',
     this.qualityButtonLabel = 'Change video quality',
     this.playbackSpeedButtonLabel = 'Change playback speed',
-    this.controlsVisibleLabel = 'Controls visible',
     this.replayButtonLabel = 'Replay video',
     this.nextTrackLabel = 'Next video',
     this.previousTrackLabel = 'Previous video',
+    this.loadingLabel = 'Loading video',
+    this.thumbnailLabel = 'Video thumbnail',
+    this.seekBarLabel = 'Video progress',
+    this.volumeSliderLabel = 'Volume',
   });
 
   /// Returns a copy overriding only the provided fields.
@@ -506,10 +517,13 @@ class VideoPlayerAccessibilityTheme {
     String? unmuteButtonLabel,
     String? qualityButtonLabel,
     String? playbackSpeedButtonLabel,
-    String? controlsVisibleLabel,
     String? replayButtonLabel,
     String? nextTrackLabel,
     String? previousTrackLabel,
+    String? loadingLabel,
+    String? thumbnailLabel,
+    String? seekBarLabel,
+    String? volumeSliderLabel,
   }) {
     return VideoPlayerAccessibilityTheme(
       playButtonLabel: playButtonLabel ?? this.playButtonLabel,
@@ -523,10 +537,13 @@ class VideoPlayerAccessibilityTheme {
       qualityButtonLabel: qualityButtonLabel ?? this.qualityButtonLabel,
       playbackSpeedButtonLabel:
           playbackSpeedButtonLabel ?? this.playbackSpeedButtonLabel,
-      controlsVisibleLabel: controlsVisibleLabel ?? this.controlsVisibleLabel,
       replayButtonLabel: replayButtonLabel ?? this.replayButtonLabel,
       nextTrackLabel: nextTrackLabel ?? this.nextTrackLabel,
       previousTrackLabel: previousTrackLabel ?? this.previousTrackLabel,
+      loadingLabel: loadingLabel ?? this.loadingLabel,
+      thumbnailLabel: thumbnailLabel ?? this.thumbnailLabel,
+      seekBarLabel: seekBarLabel ?? this.seekBarLabel,
+      volumeSliderLabel: volumeSliderLabel ?? this.volumeSliderLabel,
     );
   }
 }

@@ -9,6 +9,7 @@ import 'package:omni_video_player/src/utils/overlay_transition_switcher.dart';
 import 'package:omni_video_player/src/_core/omni_video_player_thumbnail.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_overlay.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// A full-featured video player widget that handles:
 /// - Video rendering and visibility detection
@@ -123,7 +124,11 @@ class _OmniVideoPlayerViewState extends State<OmniVideoPlayerView> {
           if (config.playerUIVisibilityOptions.showLoadingWidget &&
               !controller.isReady)
             Positioned.fill(
-              child: Center(child: config.customPlayerWidgets.loadingWidget),
+              child: Center(
+                child: LoadingSemantics(
+                  child: config.customPlayerWidgets.loadingWidget,
+                ),
+              ),
             ),
         ],
       ),

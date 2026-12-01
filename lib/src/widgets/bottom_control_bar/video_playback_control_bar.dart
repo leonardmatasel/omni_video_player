@@ -128,13 +128,10 @@ class VideoPlaybackControlBar extends StatelessWidget {
         if (options.playerUIVisibilityOptions.showFullScreenButton)
           FullscreenToggleButton(
             controller: controller,
-            fullscreenPageBuilder: (context) => OmniVideoPlayerTheme(
-              data: options.playerTheme,
-              child: OmniVideoPlayerFullscreen(
-                controller: controller,
-                configuration: options,
-                callbacks: callbacks,
-              ),
+            fullscreenPageBuilder: fullscreenPageBuilder(
+              controller,
+              options,
+              callbacks,
             ),
             onFullscreenToggled: callbacks.onFullScreenToggled,
             routeSettings:

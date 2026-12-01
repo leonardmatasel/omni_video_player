@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
 /// A static, non-interactive image preview for a video player.
 ///
@@ -30,7 +31,13 @@ class VideoPlayerThumbnail extends StatelessWidget {
     return Container(
       color: backgroundColor,
       child: IgnorePointer(
-        child: Image(image: imageProvider, fit: fit),
+        child: Image(
+          image: imageProvider,
+          fit: fit,
+          semanticLabel: OmniVideoPlayerTheme.of(
+            context,
+          )!.accessibility.thumbnailLabel,
+        ),
       ),
     );
   }

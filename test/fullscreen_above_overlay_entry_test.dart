@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
@@ -255,6 +258,9 @@ void main() {
       _StillController controller, {
       Offset at = const Offset(40, 100),
       bool inOverlayEntry = false,
+      bool reduceMotion = false,
+      bool screenReader = false,
+      VideoPlayerConfiguration? configuration,
     }) async {
       tester.view.physicalSize = const Size(800, 600);
       tester.view.devicePixelRatio = 1;
@@ -265,7 +271,17 @@ void main() {
       late BuildContext buttonContext;
 
       await tester.pumpWidget(
-        MaterialApp(navigatorKey: navigator, home: const Text('radice')),
+        MaterialApp(
+          navigatorKey: navigator,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              disableAnimations: reduceMotion,
+              accessibleNavigation: screenReader,
+            ),
+            child: child!,
+          ),
+          home: const Text('radice'),
+        ),
       );
       final player = Positioned(
         left: at.dx,
@@ -275,7 +291,7 @@ void main() {
         child: Material(
           child: OmniVideoPlayerControlsOverlay(
             controller: controller,
-            configuration: _config,
+            configuration: configuration ?? _config,
             callbacks: const VideoPlayerCallbacks(),
             child: Builder(
               builder: (ctx) {
@@ -358,6 +374,170 @@ void main() {
 
       Navigator.of(buttonContext).maybePop();
       await settle(tester);
+    });
+
+    testWidgets('col lettore, aperto dal bottone, il focus passa al bottone '
+        "d'uscita e all'uscita torna al bottone d'ingresso", (tester) async {
+      final handle = tester.ensureSemantics();
+      final controller = _StillController();
+      await pumpHost(
+        tester,
+        controller,
+        screenReader: true,
+        configuration: _config.copyWith(
+          playerUIVisibilityOptions: const PlayerUIVisibilityOptions(
+            showScrubbingThumbnailPreview: false,
+            alwaysShowBottomControlsBar: true,
+          ),
+        ),
+      );
+      final icons = OmniVideoPlayerThemeData().icons;
+      bool focused(Finder icon) =>
+          Focus.of(tester.element(icon)).hasPrimaryFocus;
+      void tap(String label) {
+        final node = find.semantics.byLabel(label).evaluate().single;
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+      }
+
+      tap('Enter fullscreen');
+      await tester.pumpAndSettle();
+      expect(
+        focused(
+          find.descendant(
+            of: fullscreen,
+            matching: find.byIcon(icons.exitFullScreen),
+          ),
+        ),
+        isTrue,
+      );
+
+      tap('Exit fullscreen');
+      await settle(tester);
+      expect(fullscreen, findsNothing);
+      expect(focused(find.byIcon(icons.fullScreen)), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets(
+      'col dito o col mouse il bottone non prende il focus, entrando e uscendo',
+      variant: TargetPlatformVariant(const {
+        TargetPlatform.android,
+        TargetPlatform.macOS,
+      }),
+      (tester) async {
+        final controller = _StillController();
+        await pumpHost(
+          tester,
+          controller,
+          configuration: _config.copyWith(
+            playerUIVisibilityOptions: const PlayerUIVisibilityOptions(
+              showScrubbingThumbnailPreview: false,
+              alwaysShowBottomControlsBar: true,
+            ),
+          ),
+        );
+        final icons = OmniVideoPlayerThemeData().icons;
+
+        // On macOS the click comes from a mouse, which keeps the keyboard mode.
+        await tester.tap(
+          find.byIcon(icons.fullScreen),
+          kind: defaultTargetPlatform == TargetPlatform.macOS
+              ? PointerDeviceKind.mouse
+              : PointerDeviceKind.touch,
+        );
+        // The overlay also listens for double taps, so the single tap lands late.
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pumpAndSettle();
+        final exit = find.descendant(
+          of: fullscreen,
+          matching: find.byIcon(icons.exitFullScreen),
+        );
+        expect(Focus.of(tester.element(exit)).hasPrimaryFocus, isFalse);
+
+        controller.switchFullScreenMode(
+          tester.element(controls),
+          pageBuilder: null,
+        );
+        await settle(tester);
+        final enter = find.byIcon(icons.fullScreen);
+        expect(Focus.of(tester.element(enter)).hasPrimaryFocus, isFalse);
+      },
+    );
+
+    testWidgets('da tastiera Invio porta il focus su Exit, Esc lo riporta su '
+        'Enter', (tester) async {
+      final controller = _StillController();
+      await pumpHost(
+        tester,
+        controller,
+        configuration: _config.copyWith(
+          playerUIVisibilityOptions: const PlayerUIVisibilityOptions(
+            showScrubbingThumbnailPreview: false,
+            alwaysShowBottomControlsBar: true,
+          ),
+        ),
+      );
+      final icons = OmniVideoPlayerThemeData().icons;
+      bool focused(Finder icon) =>
+          Focus.of(tester.element(icon)).hasPrimaryFocus;
+
+      Focus.of(tester.element(find.byIcon(icons.fullScreen))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        focused(
+          find.descendant(
+            of: fullscreen,
+            matching: find.byIcon(icons.exitFullScreen),
+          ),
+        ),
+        isTrue,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+      expect(fullscreen, findsNothing);
+      expect(focused(find.byIcon(icons.fullScreen)), isTrue);
+    });
+
+    testWidgets('con movimento ridotto entra ed esce senza crescita, e il '
+        'video torna al posto inline', (tester) async {
+      final controller = _StillController();
+      final (playerKey, buttonContext) = await pumpHost(
+        tester,
+        controller,
+        reduceMotion: true,
+      );
+
+      // Ogni frame il video e' al posto inline o a schermo intero, mai a meta'.
+      Future<void> noGrowthUntil(Finder done, Matcher state) async {
+        for (var i = 0; i < 5 && state.matches(done, {}) == false; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (playerKey.currentContext == null) continue;
+          expect(
+            tester.getRect(find.byKey(playerKey)).width,
+            anyOf(
+              moreOrLessEquals(inlineRect.width, epsilon: 0.5),
+              moreOrLessEquals(fullRect.width, epsilon: 0.5),
+            ),
+          );
+        }
+        expect(done, state);
+      }
+
+      controller.switchFullScreenMode(
+        buttonContext,
+        pageBuilder: (_) => _fullscreenPage(controller),
+      );
+      await noGrowthUntil(controls, findsOneWidget);
+      expectRect(tester.getRect(find.byKey(playerKey)), fullRect);
+
+      Navigator.of(buttonContext).maybePop();
+      await noGrowthUntil(fullscreen, findsNothing);
+      expect(controller.isFullScreen, isFalse);
+      expectRect(tester.getRect(find.byKey(playerKey)), inlineRect);
+      expect(_Probe.mounts, 1);
     });
 
     testWidgets("in uscita la pagina resta finche' il video non e' tornato, "

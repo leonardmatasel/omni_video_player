@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playlist_controller.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
+import 'package:omni_video_player/src/utils/accessibility/accessible.dart';
 import 'package:omni_video_player/src/utils/animated_fade_visibility.dart';
 import 'package:omni_video_player/src/widgets/opaque_control_surfaces.dart';
 
@@ -92,15 +93,15 @@ class _NavigationButton extends StatelessWidget {
       opacity: isEnabled ? 1.0 : 0.3,
       duration: const Duration(milliseconds: 200),
       child: Semantics(
-        label: semanticLabel,
-        button: true,
         enabled: isEnabled,
         child: Material(
           color: backgroundColor,
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
+          child: Accessible.clickable(
+            label: semanticLabel,
             onTap: isEnabled ? onPressed : null,
+            splashBorderRadius: BorderRadius.circular(24),
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Icon(icon, color: iconColor, size: 32),

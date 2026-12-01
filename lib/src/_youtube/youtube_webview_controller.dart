@@ -60,6 +60,17 @@ class YouTubeWebViewController extends OmniPlaybackController {
 
   Size _size;
 
+  /// A screen reader can't use YouTube's embed: our controls instead. Read
+  /// once, when the view loads: a reader turned on later counts from the next video.
+  @override
+  late final bool usesNativeCenterControls =
+      options.videoSourceConfiguration.youtubeWebView.useNativeControls &&
+      !WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .accessibleNavigation;
+
   @override
   Size get size => _size;
 
@@ -360,10 +371,6 @@ class YouTubeWebViewController extends OmniPlaybackController {
   /// like every other player.
   @override
   bool get requiresOpaqueControlButtons => !usesNativeCenterControls;
-
-  @override
-  bool get usesNativeCenterControls =>
-      options.videoSourceConfiguration.youtubeWebView.useNativeControls;
 
   @override
   Future<void> pause({bool useGlobalController = true}) async {

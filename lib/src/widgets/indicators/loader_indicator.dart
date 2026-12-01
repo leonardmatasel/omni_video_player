@@ -10,7 +10,11 @@ class LoaderIndicator extends StatelessWidget {
     // This is the default loadingWidget, so it can be built outside the
     // player: without a theme it falls back to a bare spinner.
     final theme = OmniVideoPlayerTheme.of(context);
-    if (theme == null) return const CircularProgressIndicator();
+    if (theme == null) {
+      return CircularProgressIndicator(
+        semanticsLabel: const VideoPlayerAccessibilityTheme().loadingLabel,
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -21,6 +25,7 @@ class LoaderIndicator extends StatelessWidget {
         borderRadius: BorderRadius.circular(200),
       ),
       child: CircularProgressIndicator(
+        semanticsLabel: theme.accessibility.loadingLabel,
         strokeWidth: 3,
         valueColor: AlwaysStoppedAnimation<Color>(
           theme.colors.controlButtonIcon ?? theme.colors.icon ?? Colors.white,
@@ -28,4 +33,22 @@ class LoaderIndicator extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Names any loader for the screen reader with the theme's `loadingLabel`, in
+/// place of whatever the loader says itself.
+class LoadingSemantics extends StatelessWidget {
+  const LoadingSemantics({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label:
+        (OmniVideoPlayerTheme.of(context)?.accessibility ??
+                const VideoPlayerAccessibilityTheme())
+            .loadingLabel,
+    child: ExcludeSemantics(child: child),
+  );
 }

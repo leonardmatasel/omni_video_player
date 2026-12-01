@@ -207,7 +207,10 @@ class _OmniVideoPlayerManagerState extends State<OmniVideoPlayerManager> {
                     Positioned.fill(
                       child: Align(
                         alignment: Alignment.center,
-                        child: customWidgets.loadingWidget,
+                        // Under the view's own loader, which the reader already hears.
+                        child: ExcludeSemantics(
+                          child: customWidgets.loadingWidget,
+                        ),
                       ),
                     ),
                   if (!hasError)

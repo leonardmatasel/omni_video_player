@@ -20,9 +20,9 @@ class RemainingPlaybackTime extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4.0),
       child: Text(
         _formatDuration(duration),
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: theme.colors.textDefault?.withValues(alpha: 0.7),
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: theme.colors.textDefault),
       ),
     );
   }

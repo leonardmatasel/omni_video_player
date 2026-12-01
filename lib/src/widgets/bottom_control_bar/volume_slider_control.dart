@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/widgets/controls/audio_toggle_button.dart';
 
+/// The volume slider with its name for the screen reader.
+/// The slider is its own semantics node, so the label has to merge into it.
+Widget namedVolumeSlider(String label, Slider slider) => MergeSemantics(
+  child: Semantics(label: label, child: slider),
+);
+
 class VolumeSliderControl extends StatefulWidget {
   final OmniPlaybackController controller;
   final void Function(bool isMuted)? onAudioToggled;
@@ -54,6 +60,15 @@ class _VolumeSliderControlState extends State<VolumeSliderControl> {
       }
     });
   }
+
+  // The slider opens with the mute button or the slider focused, too.
+  Widget _focusOpens(Widget child) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) => focused ? _onEnter() : _onExit(),
+    child: child,
+  );
 
   void _showOverlay() {
     if (_overlayEntry != null) return;
@@ -126,19 +141,25 @@ class _VolumeSliderControlState extends State<VolumeSliderControl> {
                                 ? theme.colors.volumeColorInactiveSlider
                                 : theme.colors.volumeColorActiveSlider;
 
-                            return Slider(
-                              value: displayVolume,
-                              min: 0.0,
-                              max: 1.0,
-                              activeColor: currentSliderColor,
-                              thumbColor: currentSliderColor,
-                              inactiveColor: theme.colors.inactive,
-                              onChanged: (value) {
-                                if (widget.controller.isMuted && value > 0) {
-                                  widget.onAudioToggled?.call(false);
-                                }
-                                widget.controller.volume = value;
-                              },
+                            return _focusOpens(
+                              namedVolumeSlider(
+                                theme.accessibility.volumeSliderLabel,
+                                Slider(
+                                  value: displayVolume,
+                                  min: 0.0,
+                                  max: 1.0,
+                                  activeColor: currentSliderColor,
+                                  thumbColor: currentSliderColor,
+                                  inactiveColor: theme.colors.inactive,
+                                  onChanged: (value) {
+                                    if (widget.controller.isMuted &&
+                                        value > 0) {
+                                      widget.onAudioToggled?.call(false);
+                                    }
+                                    widget.controller.volume = value;
+                                  },
+                                ),
+                              ),
                             );
                           },
                         ),
@@ -164,7 +185,10 @@ class _VolumeSliderControlState extends State<VolumeSliderControl> {
   @override
   void dispose() {
     _hideTimer?.cancel();
-    _removeOverlay();
+    if (_overlayEntry != null) {
+      _removeOverlay();
+      widget.onEndInteraction?.call();
+    }
     super.dispose();
   }
 
@@ -179,12 +203,14 @@ class _VolumeSliderControlState extends State<VolumeSliderControl> {
 
     return CompositedTransformTarget(
       link: _layerLink,
-      child: MouseRegion(
-        onEnter: (_) => _onEnter(),
-        onExit: (_) => _onExit(),
-        child: AudioToggleButton(
-          controller: widget.controller,
-          onAudioToggled: widget.onAudioToggled,
+      child: _focusOpens(
+        MouseRegion(
+          onEnter: (_) => _onEnter(),
+          onExit: (_) => _onExit(),
+          child: AudioToggleButton(
+            controller: widget.controller,
+            onAudioToggled: widget.onAudioToggled,
+          ),
         ),
       ),
     );

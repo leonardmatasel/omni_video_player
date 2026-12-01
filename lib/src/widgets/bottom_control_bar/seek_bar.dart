@@ -85,26 +85,41 @@ class SeekBar extends StatelessWidget {
                   alignment: Alignment.topLeft,
                   child:
                       customDurationDisplay ??
-                      PlaybackTimeDisplay(
-                        controller: controller,
-                        showCurrentTime: showCurrentTime,
-                        showDurationTime: showDurationTime,
+                      // The bar's value already reads these times.
+                      ExcludeSemantics(
+                        child: PlaybackTimeDisplay(
+                          controller: controller,
+                          showCurrentTime: showCurrentTime,
+                          showDurationTime: showDurationTime,
+                        ),
                       ),
                 )
               : const SizedBox(height: 18),
 
           // Custom Progress Bar with thumb and active color
-          ProgressBarWithPreview(
-            activeColor: theme.colors.active,
-            thumbColor: theme.colors.thumb ?? theme.colors.active,
-            activeGradient: theme.colors.activeGradient,
-            inactiveColor: theme.colors.inactive,
-            controller: controller,
-            onChanged: onChanged,
-            onChangeStart: onChangeStart,
-            onChangeEnd: onChangeEnd,
-            allowSeeking: allowSeeking,
-            showScrubbingThumbnailPreview: showScrubbingThumbnailPreview,
+          Semantics(
+            container: true,
+            label: theme.accessibility.seekBarLabel,
+            value: _readout(position),
+            increasedValue: allowSeeking ? _readout(_skip(_a11yStep)) : null,
+            decreasedValue: allowSeeking ? _readout(_skip(-_a11yStep)) : null,
+            onIncrease: allowSeeking ? () => _seekTo(_skip(_a11yStep)) : null,
+            onDecrease: allowSeeking ? () => _seekTo(_skip(-_a11yStep)) : null,
+            // The drag gestures would add scroll actions that seek nowhere.
+            child: ExcludeSemantics(
+              child: ProgressBarWithPreview(
+                activeColor: theme.colors.active,
+                thumbColor: theme.colors.thumb ?? theme.colors.active,
+                activeGradient: theme.colors.activeGradient,
+                inactiveColor: theme.colors.inactive,
+                controller: controller,
+                onChanged: onChanged,
+                onChangeStart: onChangeStart,
+                onChangeEnd: onChangeEnd,
+                allowSeeking: allowSeeking,
+                showScrubbingThumbnailPreview: showScrubbingThumbnailPreview,
+              ),
+            ),
           ),
 
           // Optional remaining playback time below the bar
@@ -112,7 +127,9 @@ class SeekBar extends StatelessWidget {
               ? customRemainingTimeDisplay ??
                     Align(
                       alignment: Alignment.bottomRight,
-                      child: RemainingPlaybackTime(duration: _remaining),
+                      child: ExcludeSemantics(
+                        child: RemainingPlaybackTime(duration: _remaining),
+                      ),
                     )
               : const SizedBox(height: 18),
         ],
@@ -121,4 +138,25 @@ class SeekBar extends StatelessWidget {
   }
 
   Duration get _remaining => duration - position;
+
+  static const _a11yStep = Duration(seconds: 10);
+
+  Duration _skip(Duration step) => Duration(
+    milliseconds: (position + step).inMilliseconds.clamp(
+      0,
+      duration.inMilliseconds,
+    ),
+  );
+
+  String _readout(Duration at) {
+    final showHours = duration.inHours > 0;
+    return '${VideoTimeFormatter.format(at, showHours: showHours)}'
+        ' / ${VideoTimeFormatter.format(duration, showHours: showHours)}';
+  }
+
+  /// Seeks like a tap on the bar, so the seek callbacks fire as usual.
+  void _seekTo(Duration target) {
+    onChangeStart?.call(position);
+    onChangeEnd?.call(target);
+  }
 }

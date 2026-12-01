@@ -108,35 +108,12 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
     super.dispose();
   }
 
-  /// Handles user tap on the button.
-  ///
-  /// Depending on the state, it will:
-  /// - Mute and start playback if it's the first time and [autoMuteOnStart] is true.
-  /// - Replay the video if it is finished.
-  /// - Toggle between play and pause.
-  void _handleTap() {
-    if (!controller.isReady) return;
-    if (!controller.hasStarted && widget.autoMuteOnStart) {
-      controller.mute();
-      controller.play();
-    } else if (controller.isFinished) {
-      if (!widget.showReplayButton) return;
-      controller.replay();
-      widget.onReplay?.call(); // Trigger replay callback
-    } else {
-      controller.isPlaying ? controller.pause() : controller.play();
-    }
-  }
-
-  String _accessibilityLabel(OmniVideoPlayerThemeData theme) {
-    if (controller.isFinished && widget.showReplayButton) {
-      return theme.accessibility.replayButtonLabel;
-    } else if (controller.isPlaying) {
-      return theme.accessibility.pauseButtonLabel;
-    } else {
-      return theme.accessibility.playButtonLabel;
-    }
-  }
+  void _handleTap() => togglePlayback(
+    controller,
+    autoMuteOnStart: widget.autoMuteOnStart,
+    showReplayButton: widget.showReplayButton,
+    onReplay: widget.onReplay,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +121,11 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
 
     return Center(
       child: Accessible.clickable(
-        hint: _accessibilityLabel(theme),
+        label: playPauseLabel(
+          theme.accessibility,
+          controller,
+          showReplayButton: widget.showReplayButton,
+        ),
         onTap: _handleTap,
         splashBorderRadius: BorderRadius.circular(200),
         child: Container(
@@ -183,5 +164,42 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
         ),
       ),
     );
+  }
+}
+
+/// What tapping play/pause does next: replay, pause or play.
+String playPauseLabel(
+  VideoPlayerAccessibilityTheme labels,
+  OmniPlaybackController controller, {
+  required bool showReplayButton,
+}) {
+  if (controller.isFinished && showReplayButton) {
+    return labels.replayButtonLabel;
+  } else if (controller.isPlaying) {
+    return labels.pauseButtonLabel;
+  } else {
+    return labels.playButtonLabel;
+  }
+}
+
+/// Plays, pauses or replays [controller], as the center button does:
+/// - mutes and plays on the first play if [autoMuteOnStart] is true;
+/// - replays a finished video if [showReplayButton] is true.
+void togglePlayback(
+  OmniPlaybackController controller, {
+  required bool autoMuteOnStart,
+  required bool showReplayButton,
+  VoidCallback? onReplay,
+}) {
+  if (!controller.isReady) return;
+  if (!controller.hasStarted && autoMuteOnStart) {
+    controller.mute();
+    controller.play();
+  } else if (controller.isFinished) {
+    if (!showReplayButton) return;
+    controller.replay();
+    onReplay?.call();
+  } else {
+    controller.isPlaying ? controller.pause() : controller.play();
   }
 }

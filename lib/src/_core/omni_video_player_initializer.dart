@@ -18,6 +18,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../omni_video_player/models/video_source_configuration.dart';
 import '../_vimeo/model/vimeo_video_info.dart';
+import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// Initializes and builds an [OmniPlaybackController] and player UI.
 ///
@@ -263,13 +264,10 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
                 .configuration
                 .playerUIVisibilityOptions
                 .fullscreenRouteSettings,
-            pageBuilder: (context) => OmniVideoPlayerTheme(
-              data: widget.configuration.playerTheme,
-              child: OmniVideoPlayerFullscreen(
-                controller: _controller!,
-                configuration: widget.configuration,
-                callbacks: widget.callbacks,
-              ),
+            pageBuilder: fullscreenPageBuilder(
+              _controller!,
+              widget.configuration,
+              widget.callbacks,
             ),
             onToggle: widget.callbacks.onFullScreenToggled,
           );
@@ -491,7 +489,9 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
         widget.configuration.customPlayerWidgets.thumbnail != null ||
         _thumbnail != null;
     final guessedRatio = aspectRatio ?? _thumbnailRatio ?? 16 / 9;
-    final loader = widget.configuration.customPlayerWidgets.loadingWidget;
+    final loader = LoadingSemantics(
+      child: widget.configuration.customPlayerWidgets.loadingWidget,
+    );
 
     final placeholder = Stack(
       children: [

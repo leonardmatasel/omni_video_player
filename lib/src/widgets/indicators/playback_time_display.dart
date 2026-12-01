@@ -32,8 +32,8 @@ class PlaybackTimeDisplay extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 4.0),
-      child: RichText(
-        text: TextSpan(
+      child: Text.rich(
+        TextSpan(
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: theme.colors.textDefault),
@@ -46,19 +46,11 @@ class PlaybackTimeDisplay extends StatelessWidget {
                 ),
               ),
             if (showDurationTime) ...[
-              TextSpan(
-                text: showCurrentTime ? ' / ' : '',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: theme.colors.textDefault?.withValues(alpha: 0.7),
-                ),
-              ),
+              TextSpan(text: showCurrentTime ? ' / ' : ''),
               TextSpan(
                 text: VideoTimeFormatter.format(
                   controller.duration,
                   showHours: controller.duration.inHours > 0,
-                ),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: theme.colors.textDefault?.withValues(alpha: 0.7),
                 ),
               ),
             ],

@@ -58,7 +58,8 @@ class YouTubeWebViewInitializer implements IOmniVideoPlayerInitializerStrategy {
         key: config.globalKeyPlayer,
         controller: controller,
         customLoader: config.playerUIVisibilityOptions.showLoadingWidget
-            ? config.customPlayerWidgets.loadingWidget
+            // Inside the view, under its own named loader.
+            ? ExcludeSemantics(child: config.customPlayerWidgets.loadingWidget)
             : const SizedBox.shrink(),
       );
     });
