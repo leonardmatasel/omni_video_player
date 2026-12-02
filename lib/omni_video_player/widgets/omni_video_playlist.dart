@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playlist_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/custom_overlay_layer.dart';
@@ -19,6 +19,9 @@ import 'package:omni_video_player/src/widgets/playlist/playlist_navigation_overl
 ///
 /// Set [PlaylistConfiguration.autoAdvance] to move on automatically when a
 /// video ends, and [PlaylistConfiguration.loop] to wrap around the ends.
+///
+/// The first video follows its source's `autoPlay`; once the playlist moves,
+/// every video starts on its own.
 class OmniVideoPlaylist extends StatefulWidget {
   /// Playlist behaviour (items, initial index, autoAdvance, loop).
   final PlaylistConfiguration playlistConfiguration;
@@ -57,6 +60,10 @@ class _OmniVideoPlaylistState extends State<OmniVideoPlaylist> {
   /// otherwise go black).
   OmniPlaybackController? _currentController;
 
+  /// Whether the user has moved off the first video: from then on every video
+  /// plays on its own, whatever its source's autoPlay.
+  var _navigated = false;
+
   /// Mirrors the inner player's center play/pause button visibility, fed by
   /// [VideoPlayerCallbacks.onCenterControlsVisibilityChanged]. Owned by this
   /// State so the nav overlay can fade in sync with that button (it is already
@@ -74,14 +81,29 @@ class _OmniVideoPlaylistState extends State<OmniVideoPlaylist> {
     );
     _controller.onSourceChangeRequested = (_) {
       if (!mounted) return;
-      // Advancing disposes the current player's controller; if it's fullscreen
-      // the fullscreen route would go black, so exit fullscreen first and show
-      // the next video in the normal view.
+      _navigated = true;
       final current = _currentController;
-      if (current != null && !current.isDisposed && current.isFullScreen) {
-        Navigator.of(context).pop();
+      if (current == null || current.isDisposed || !current.isFullScreen) {
+        setState(() {});
+        return;
       }
-      setState(() {});
+      // Advancing disposes the controller: let fullscreen shrink back into it
+      // first, the way the controllers exit, then show the next video.
+      void onExited() {
+        if (!current.isDisposed && current.isFullScreen) return;
+        current.removeListener(onExited);
+        if (mounted) setState(() {});
+      }
+
+      current.addListener(onExited);
+      Navigator.of(context).maybePop();
+    };
+    _controller.onReplayRequested = () {
+      // Deferred: the call comes from inside the player's listener, before it stores isFinished.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final current = _currentController;
+        if (mounted && current != null && !current.isDisposed) current.replay();
+      });
     };
     widget.onPlaylistControllerCreated?.call(_controller);
   }
@@ -113,10 +135,9 @@ class _OmniVideoPlaylistState extends State<OmniVideoPlaylist> {
   VideoPlayerConfiguration _buildConfig() {
     final base = widget.playerConfiguration;
     return base.copyWith(
-      // Force autoplay so navigating to a new item starts it.
-      videoSourceConfiguration: _controller.currentSource.copyWith(
-        autoPlay: true,
-      ),
+      videoSourceConfiguration: _navigated
+          ? _controller.currentSource.copyWith(autoPlay: true)
+          : _controller.currentSource,
       customPlayerWidgets: base.customPlayerWidgets.copyWith(
         customOverlayLayers: [
           ...base.customPlayerWidgets.customOverlayLayers,

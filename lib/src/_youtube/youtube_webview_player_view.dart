@@ -1,11 +1,34 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
 import 'youtube_webview_controller.dart';
 import '../../omni_video_player/models/youtube_web_view_configuration.dart';
+
+/// Player parameters JSON. The interface language follows the device; subtitles
+/// are left to YouTube so they follow the user's own caption choice.
+String buildYoutubePlayerVars() {
+  final language =
+      WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  return jsonEncode({
+    'autoplay': 0,
+    'mute': 1,
+    'cc_load_policy': 0,
+    'controls': 0,
+    'enablejsapi': 1,
+    'fs': 0,
+    'hl': language,
+    'iv_load_policy': 3,
+    // Must match the WebView baseUrl origin (no 'www') for the IFrame API handshake.
+    'origin': 'https://youtube-nocookie.com',
+    'playsinline': 1,
+    'rel': 0,
+  });
+}
 
 class YouTubeWebViewPlayerView extends StatefulWidget {
   final YouTubeWebViewController controller;
@@ -91,30 +114,12 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
     final rawHtml = await rootBundle.loadString(
       'packages/omni_video_player/assets/youtube_player.html',
     );
-
-    final playerVars = jsonEncode({
-      'autoplay': 0,
-      'mute': 1,
-      'cc_lang_pref': 'en',
-      'cc_load_policy': 0,
-      'controls': 0,
-      'enablejsapi': 1,
-      'fs': 0,
-      'hl': 'en',
-      'iv_load_policy': 3,
-      // Must match the WebView baseUrl origin below (no 'www') for the
-      // IFrame API handshake; previously mismatched.
-      // 'modestbranding' and 'showinfo' were removed: both are deprecated and
-      // ignored by YouTube.
-      'origin': 'https://youtube-nocookie.com',
-      'playsinline': 1,
-      'rel': 0,
-    });
+    if (!mounted) return;
 
     final html = rawHtml
         .replaceAll('<<playerId>>', widget.controller.playerId)
         .replaceAll('<<host>>', 'https://www.youtube-nocookie.com')
-        .replaceAll('<<playerVars>>', playerVars)
+        .replaceAll('<<playerVars>>', buildYoutubePlayerVars())
         .replaceAll('<<pointerEvents>>', native ? 'auto' : 'none');
 
     setState(() => _htmlContent = html);
@@ -175,32 +180,6 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
           ),
           onWebViewCreated: (webViewController) {
             widget.controller.setWebViewController(webViewController);
-          },
-          // YouTube serves some sub-resources (e.g. video streams) behind certs
-          // whose CN doesn't match the host (ERR_CERT_COMMON_NAME_INVALID /
-          // net_error -200). Without a handler the WebView stalls on the SSL
-          // challenge until it times out, freezing playback. Proceed only for
-          // trusted Google/YouTube hosts; cancel anything else so normal TLS
-          // validation still applies.
-          onReceivedServerTrustAuthRequest: (controller, challenge) async {
-            const trustedHosts = [
-              'youtube-nocookie.com',
-              'youtube.com',
-              'google.com',
-              'googlevideo.com',
-              'ytimg.com',
-              'gstatic.com',
-              'googleapis.com',
-            ];
-            final host = challenge.protectionSpace.host;
-            final isTrusted = trustedHosts.any(
-              (h) => host == h || host.endsWith('.$h'),
-            );
-            return ServerTrustAuthResponse(
-              action: isTrusted
-                  ? ServerTrustAuthResponseAction.PROCEED
-                  : ServerTrustAuthResponseAction.CANCEL,
-            );
           },
           onLoadStart: (_, _) => widget.controller.isReady = false,
           onLoadStop: (_, _) => widget.controller.isReady = false,

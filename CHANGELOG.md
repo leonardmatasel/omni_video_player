@@ -3,24 +3,30 @@
 ⚠️ **Breaking changes**
 
 * Removed `VideoPlayerAccessibilityTheme.controlsVisibleLabel`.
+* Requires Flutter >=3.47 / Dart >=3.13: Material widgets now come from `package:material_ui`.
+* `controller.playbackSpeed = x` is now `await controller.setPlaybackSpeed(x)` (since 3.7.0).
 
 ✨ **New Features**
 
 * Accessibility: TalkBack, VoiceOver and web screen readers get named buttons with their state, an adjustable seek bar and modal menus; with a screen reader on, the controls stay visible. New labels in `VideoPlayerAccessibilityTheme`: `loadingLabel`, `thumbnailLabel`, `seekBarLabel`, `volumeSliderLabel`.
-* Keyboard: Space/K, ←/→, ↑/↓, M, F, Esc and Tab between buttons, once the player has the focus.
+* Keyboard: Space/K, ←/→, ↑/↓, M, F, Esc and Tab between buttons, once the player has the focus (not YouTube and Vimeo on web, which use their own player).
 * Reduced motion is honoured on Android, iOS and web.
 * Fullscreen grows from the video's spot in the page and shrinks back into it.
+* `VideoPlayerLabelTheme.videoUnavailableMessage` is the text shown for a private or removed YouTube video.
 
 ⚠️ **Behaviour change**
 
 * Control bar buttons are 48×48.
 * WebView players fire `onFullScreenToggled(false)` once the exit has finished.
+* YouTube in WebView: captions follow the user's device or account setting; they stay off by default, not forced off.
+* Playlist with `loop` and a single video: at its end the video replays instead of calling `PlaylistCallbacks.onPlaylistCompleted`. New `OmniPlaylistController.onReplayRequested` handles the replay.
 
 🐛 **Fixes**
 
 * Android back out of fullscreen no longer leaves WebView players out of the page.
 * A vertical swipe after leaving fullscreen no longer pops the page hosting the player.
 * YouTube WebView: no more pauses while entering or leaving fullscreen, and with native controls a tap shows the bar instead of toggling it.
+* Replay restarts on the chosen quality, with the separate audio track back at zero too.
 
 # 6.1.0
 

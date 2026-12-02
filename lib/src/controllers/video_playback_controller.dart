@@ -36,24 +36,25 @@ class VideoPlaybackController extends VideoPlayerController {
          // and playback fails. Tell it explicitly that live streams are HLS.
          // VOD uses progressive mp4 streams, which are auto-detected.
          formatHint: isLive ? VideoFormat.hls : null,
-         // Audio focus is exclusive on Android: whoever takes it makes
-         // ExoPlayer pause every other player, muted or not.
-         videoPlayerOptions: VideoPlayerOptions(
-           mixWithOthers: mixWithOthers || _isAndroid,
-         ),
+         videoPlayerOptions: _options(mixWithOthers: mixWithOthers),
        );
 
   /// Creates a controller for an asset video.
   ///
   /// Live flag is irrelevant for assets, defaults to false.
   VideoPlaybackController.asset(super.dataSource, {this.isLive = false})
-    : super.asset();
+    : super.asset(videoPlayerOptions: _options());
 
   /// Creates a controller for an file video.
   ///
   /// Live flag is irrelevant for assets, defaults to false.
   VideoPlaybackController.file(super.file, {this.isLive = false})
-    : super.file();
+    : super.file(videoPlayerOptions: _options());
+
+  /// Audio focus is exclusive on Android: whoever takes it makes ExoPlayer
+  /// pause every other player, muted or not.
+  static VideoPlayerOptions _options({bool mixWithOthers = false}) =>
+      VideoPlayerOptions(mixWithOthers: mixWithOthers || _isAndroid);
 
   /// Breathing room between two platform commands. ExoPlayer drops a `play`
   /// issued on the heels of a `seekTo` — the video rewinds and never resumes.

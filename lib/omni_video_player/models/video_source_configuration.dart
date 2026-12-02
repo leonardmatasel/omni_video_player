@@ -83,7 +83,8 @@ class VideoSourceConfiguration {
   /// Whether playback should start automatically.
   final bool autoPlay;
 
-  /// The initial playback position.
+  /// The initial playback position. Ignored by WebM on iOS, which can't seek:
+  /// it starts from 0, also when it recovers from an error.
   final Duration initialPosition;
 
   /// The volume the caller asked for, or `null` to follow the shared volume.
@@ -165,17 +166,16 @@ class VideoSourceConfiguration {
   /// to memory leaks or OutOfMemory errors.
   final bool keepAlive;
 
-  /// Whether the video should automatically pause when it leaves the viewport.
-  ///
-  /// Defaults to `true`.
+  /// Off-screen (also on a tab change), the player is released and re-initialized
+  /// at its position on return, unless `keepAlive` is `true`: then it only pauses.
+  /// Live streams and WebM on iOS (no seek) always only pause. Defaults to `true`.
   final bool pauseWhenOutOfView;
 
   /// Whether the player should automatically switch to fullscreen mode when initialization is complete.
   final bool autoFullScreenAtStart;
 
-  /// Whether this player lets other audio keep playing instead of taking audio
-  /// focus. On Android taking focus pauses every other player, so a muted
-  /// decorative loop must set this to `true` to coexist with the others.
+  /// If `true`, this player leaves other apps' audio playing.
+  /// Has no effect on Android, where other audio always keeps playing.
   final bool mixWithOthers;
 
   /// Optional HTTP headers (e.g., for authentication) to send with the video request.
@@ -246,6 +246,8 @@ class VideoSourceConfiguration {
   /// - [videoUrl]: the full URL of a YouTube video.
   /// - [preferredQualities]: optional list of preferred video resolutions.
   ///   Only used for YouTube sources. Default is [OmniVideoQuality.medium480].
+  /// - [webView]: WebView settings, YouTube only. The field and [copyWith]
+  ///   call it `youtubeWebView`.
   factory VideoSourceConfiguration.youtube({
     required Uri videoUrl,
     List<OmniVideoQuality> preferredQualities = const [
@@ -415,7 +417,7 @@ class VideoSourceConfiguration {
         other.videoUrl == videoUrl &&
         other.videoId == videoId &&
         other.videoDataSource == videoDataSource &&
-        other.videoFile == videoFile &&
+        other.videoFile?.path == videoFile?.path &&
         other.videoSourceType == videoSourceType &&
         other.autoPlay == autoPlay &&
         other.initialPosition == initialPosition &&
@@ -441,7 +443,7 @@ class VideoSourceConfiguration {
     videoUrl,
     videoId,
     videoDataSource,
-    videoFile,
+    videoFile?.path,
     videoSourceType,
     autoPlay,
     initialPosition,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An inherited widget that provides consistent theming for
 /// [OmniVideoPlayer] instances within its widget subtree.
@@ -249,21 +249,28 @@ class VideoPlayerLabelTheme {
   /// Default error message displayed on playback failure.
   final String errorMessage;
 
+  /// Message shown for a YouTube video that is private, removed or missing.
+  final String videoUnavailableMessage;
+
   /// Label for the 'auto' video quality option.
   final String autoQualityLabel;
 
   const VideoPlayerLabelTheme({
     this.errorMessage = 'An error occurred while loading the video.',
+    this.videoUnavailableMessage = 'This video is no longer available.',
     this.autoQualityLabel = 'auto',
   });
 
   /// Returns a copy of this label theme overriding only the provided fields.
   VideoPlayerLabelTheme copyWith({
     String? errorMessage,
+    String? videoUnavailableMessage,
     String? autoQualityLabel,
   }) {
     return VideoPlayerLabelTheme(
       errorMessage: errorMessage ?? this.errorMessage,
+      videoUnavailableMessage:
+          videoUnavailableMessage ?? this.videoUnavailableMessage,
       autoQualityLabel: autoQualityLabel ?? this.autoQualityLabel,
     );
   }

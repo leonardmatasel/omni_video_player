@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
 /// Animated widget that displays a smoothly moving blurred circle background.
 class AnimatedBlurredCircleBackground extends StatefulWidget {
@@ -31,10 +32,21 @@ class _AnimatedBlurredCircleBackgroundState
     _controller = AnimationController(
       duration: widget.animationDuration,
       vsync: this,
-    )..repeat(reverse: true);
+    );
 
     _xOffset = _createOffsetTween();
     _yOffset = _createOffsetTween();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce motion: the circle stays where it is, no loop.
+    if (reduceMotionOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   Animation<double> _createOffsetTween() {

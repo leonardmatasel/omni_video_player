@@ -91,13 +91,44 @@ class GlobalPlaybackController extends ChangeNotifier {
   Future<void> _initVolumeListener() async {
     _previousVolumeValue = await VolumeController.instance.getVolume();
 
-    VolumeController.instance.addListener((volume) {
-      if (volume == 0) {
-        setCurrentVolume(0);
-      } else if (volume > _previousVolumeValue) {
-        setCurrentVolume(1);
+    VolumeController.instance.addListener(handleSystemVolume);
+  }
+
+  /// Applies a change of the device volume to the shared volume.
+  ///
+  /// Public only for tests: the platform listener is the sole caller.
+  @visibleForTesting
+  Future<void> handleSystemVolume(double volume) async {
+    if (volume == 0) {
+      setCurrentVolume(0);
+    } else if (volume > _previousVolumeValue) {
+      final wasSilent = isMute;
+      setCurrentVolume(1);
+      if (wasSilent) await _keepLastStartedAudible();
+    }
+    _previousVolumeValue = volume;
+  }
+
+  /// Leaves audible only the last player started among those still playing;
+  /// the others, which played muted while the volume was at zero, are paused.
+  Future<void> _keepLastStartedAudible() async {
+    await _lock.synchronized(() async {
+      final playing = _allControllers
+          .where((c) => c.isPlaying && !c.isDisposed && !c.isMuted)
+          .toList();
+      if (playing.isEmpty) return;
+
+      final keeper = playing.last;
+      for (final player in playing) {
+        if (player == keeper) continue;
+        await player
+            .pause(useGlobalController: false)
+            .catchError((e) => debugPrint('Failed to pause muted player: $e'));
       }
-      _previousVolumeValue = volume;
+      _currentVideoPlaying = keeper;
+
+      await _syncWakelock();
+      notifyListeners();
     });
   }
 
@@ -141,6 +172,7 @@ class GlobalPlaybackController extends ChangeNotifier {
   /// is [GlobalVolumeSynchronizer]'s job.
   Future<void> requestPlay(OmniPlaybackController controller) async {
     await _lock.synchronized(() async {
+      _moveToLastStarted(controller);
       if (controller.isMuted && !_mutedPlayersAreExclusive) {
         await controller.play(useGlobalController: false);
         await _syncWakelock();
@@ -153,6 +185,11 @@ class GlobalPlaybackController extends ChangeNotifier {
       await _syncWakelock();
       notifyListeners();
     });
+  }
+
+  /// Moves [controller] last in [_allControllers], which is kept in start order.
+  void _moveToLastStarted(OmniPlaybackController controller) {
+    if (_allControllers.remove(controller)) _allControllers.add(controller);
   }
 
   /// Whether a muted player takes part in exclusivity: only on Android, where
@@ -177,12 +214,12 @@ class GlobalPlaybackController extends ChangeNotifier {
   /// Audibility is evaluated when it matters, not fixed at construction: a
   /// player the user unmutes mid-playback joins exclusivity and pauses the
   /// current audible one, and muting the current player releases it without
-  /// stopping it.
+  /// stopping it, except on Android where it keeps the slot.
   Future<void> handleVolumeChanged(OmniPlaybackController controller) async {
     await _lock.synchronized(() async {
       if (controller.isMuted) {
         if (_currentVideoPlaying != controller) return;
-        _currentVideoPlaying = null;
+        if (!_mutedPlayersAreExclusive) _currentVideoPlaying = null;
       } else {
         if (_currentVideoPlaying == controller) return;
         await _claimExclusivity(controller);
@@ -217,14 +254,14 @@ class GlobalPlaybackController extends ChangeNotifier {
         .catchError((e) => debugPrint('Failed to update wakelock: $e'));
   }
 
-  /// Pauses the current audible video and releases the wakelock if nobody else
-  /// needs it.
-  Future<void> requestPause() async {
+  /// Pauses [controller], or the current player when omitted, and releases the
+  /// wakelock if nobody else needs it.
+  Future<void> requestPause({OmniPlaybackController? controller}) async {
     await _lock.synchronized(() async {
-      final player = _currentVideoPlaying;
+      final player = controller ?? _currentVideoPlaying;
 
       await player?.pause(useGlobalController: false);
-      _currentVideoPlaying = null;
+      if (player == _currentVideoPlaying) _currentVideoPlaying = null;
       await _syncWakelock();
       notifyListeners();
     });

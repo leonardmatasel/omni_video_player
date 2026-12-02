@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 
 class FileVideo extends StatefulWidget {
@@ -11,17 +11,31 @@ class FileVideo extends StatefulWidget {
   State<FileVideo> createState() => _FileVideoState();
 }
 
+const _videoExtensions = {'mp4', 'mov', 'm4v', 'webm', 'mkv'};
+
 class _FileVideoState extends State<FileVideo> {
   File? _videoFile;
 
   Future<void> _pickVideo() async {
     final result = await FilePicker.platform.pickFiles();
+    if (!mounted) return;
 
-    if (result != null && result.files.single.path != null) {
-      setState(() {
-        _videoFile = File(result.files.single.path!);
-      });
+    final file = result?.files.single;
+    if (file?.path == null) return;
+
+    // The picker does not filter by type: on iOS, .webm has no video UTI.
+    if (!_videoExtensions.contains(file!.extension?.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose a video: mp4, mov, m4v, webm or mkv'),
+        ),
+      );
+      return;
     }
+
+    setState(() {
+      _videoFile = File(file.path!);
+    });
   }
 
   @override

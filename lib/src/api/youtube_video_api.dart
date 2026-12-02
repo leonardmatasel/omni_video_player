@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:omni_video_player/omni_video_player/models/omni_video_quality.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -477,6 +477,8 @@ Future<T> retry<T>(
       try {
         return await action();
       } catch (e) {
+        // Private, removed or restricted: another attempt gets the same answer.
+        if (e is VideoUnplayableException) rethrow;
         attempt++;
         if (attempt >= retries) rethrow;
         await Future.delayed(delay * attempt);

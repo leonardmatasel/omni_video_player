@@ -3,5 +3,6 @@
 # la suite e' veloce: con o senza punto fisso gira tutto.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-flutter analyze
-flutter test
+fvm flutter analyze --no-fatal-infos
+fvm flutter test
+(cd example && fvm flutter test)

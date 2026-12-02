@@ -1,7 +1,18 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
+
+// Inietta l'URL nel template, escapato per l'attributo src. Un file diventa
+// URI file:// percent-encodato, altrimenti # e ? troncano il path.
+String webmPlayerHtml(String template, String url, {bool isFile = false}) =>
+    template.replaceAll(
+      '<<videoUrl>>',
+      const HtmlEscape(HtmlEscapeMode.attribute)
+          .convert(isFile ? Uri.file(url).toString() : url),
+    );
 
 class WebmVideoWebViewPlayerView extends StatefulWidget {
   final WebmVideoWebViewController controller;
@@ -33,11 +44,12 @@ class _WebmVideoWebViewPlayerViewState
     final rawHtml = await rootBundle.loadString(
       'packages/omni_video_player/assets/webm_video_player.html',
     );
+    if (!mounted) return;
 
-    // Inietta l'URL del video
-    final html = rawHtml.replaceAll(
-      '<<videoUrl>>',
+    final html = webmPlayerHtml(
+      rawHtml,
       widget.controller.videoUrlStr,
+      isFile: widget.controller.isFile,
     );
 
     setState(() => _htmlContent = html);
@@ -62,8 +74,8 @@ class _WebmVideoWebViewPlayerViewState
             baseUrl: widget.controller.isFile ? WebUri("file://") : null,
           ),
           initialSettings: InAppWebViewSettings(
-            allowFileAccessFromFileURLs: true,
-            allowUniversalAccessFromFileURLs: true,
+            allowFileAccessFromFileURLs: widget.controller.isFile,
+            allowUniversalAccessFromFileURLs: widget.controller.isFile,
             mediaPlaybackRequiresUserGesture: false,
             allowsInlineMediaPlayback: true, // Fondamentale per iOS
             useHybridComposition: false,

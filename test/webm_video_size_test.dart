@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_event_handler.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_initializer.dart';
+
+import 'support/platform_channel_stubs.dart';
 
 void main() {
   late WebmVideoWebViewController controller;
@@ -11,6 +13,7 @@ void main() {
   var notified = 0;
 
   setUp(() {
+    stubVolumeControllerChannel();
     final config = VideoPlayerConfiguration(
       videoSourceConfiguration: VideoSourceConfiguration.network(
         videoUrl: Uri.parse('https://example.com/v.webm'),

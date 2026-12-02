@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/widgets/controls/audio_toggle_button.dart';
+import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
 
 /// The volume slider with its name for the screen reader.
 /// The slider is its own semantics node, so the label has to merge into it.
@@ -151,13 +152,11 @@ class _VolumeSliderControlState extends State<VolumeSliderControl> {
                                   activeColor: currentSliderColor,
                                   thumbColor: currentSliderColor,
                                   inactiveColor: theme.colors.inactive,
-                                  onChanged: (value) {
-                                    if (widget.controller.isMuted &&
-                                        value > 0) {
-                                      widget.onAudioToggled?.call(false);
-                                    }
-                                    widget.controller.volume = value;
-                                  },
+                                  onChanged: (value) => setPlayerVolume(
+                                    widget.controller,
+                                    value,
+                                    onMuteToggled: widget.onAudioToggled,
+                                  ),
                                 ),
                               ),
                             );

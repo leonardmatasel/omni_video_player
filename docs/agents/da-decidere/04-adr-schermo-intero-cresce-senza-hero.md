@@ -2,7 +2,7 @@
 
 Tipo: adr
 Da: fullscreen-transizione
-Stato: aperta
+Stato: applicata
 Cambia: docs/adr/ (via domain-modeling)
 
 ## Proposta

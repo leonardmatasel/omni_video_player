@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
+import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
 
 import 'support/platform_channel_stubs.dart';
 
@@ -15,9 +16,8 @@ import 'support/platform_channel_stubs.dart';
 /// così i quaranta membri dell'interfaccia arrivano gratis e restano da
 /// sovrascrivere solo i due che ci interessa osservare.
 class _RecordingController extends WebmVideoWebViewController {
-  _RecordingController({required double volume, super.globalController})
-    : _volume = volume,
-      super(
+  _RecordingController({required this._volume, super.globalController})
+    : super(
         duration: const Duration(seconds: 10),
         isLive: false,
         size: const Size(640, 360),
@@ -182,6 +182,24 @@ void main() {
     expect(silent.volume, 0);
   });
 
+  test('alzare il volume da muto con la freccia o lo slider prende l\'esclusività senza toccare il volume condiviso', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final global = GlobalPlaybackController();
+    global.setCurrentVolume(0.3);
+    final audible = _RecordingController(volume: 1);
+    final muted = _RecordingController(volume: 0);
+
+    await global.requestPlay(audible);
+    await global.requestPlay(muted);
+    await setPlayerVolume(muted, 0.5);
+
+    expect(global.currentVideoPlaying, same(muted));
+    expect(audible.calls, ['play', 'pause']);
+    expect(global.currentVolume, 0.3);
+  });
+
   test(
     'smutare un player in riproduzione lo fa entrare nell\'esclusività',
     () async {
@@ -200,7 +218,10 @@ void main() {
     },
   );
 
-  test('mutare il player corrente lo fa uscire dall\'esclusività', () async {
+  test('mutare il player corrente lo fa uscire dall\'esclusività, fuori da Android', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
     final global = GlobalPlaybackController();
     final audible = _RecordingController(volume: 1);
 
@@ -208,6 +229,98 @@ void main() {
     audible.volume = 0;
     await global.handleVolumeChanged(audible);
 
+    expect(global.currentVideoPlaying, isNull);
+  });
+
+  test(
+    'scendere a zero dallo slider lascia l\'esclusività e segnala il muto',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final global = GlobalPlaybackController();
+      final audible = _RecordingController(volume: 1);
+      final muteEvents = <bool>[];
+
+      await global.requestPlay(audible);
+      await setPlayerVolume(audible, 0, onMuteToggled: muteEvents.add);
+
+      expect(global.currentVideoPlaying, isNull);
+      expect(muteEvents, [true]);
+    },
+  );
+
+  test(
+    'il callback di mute vede il volume nuovo sia andando a zero sia uscendone',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final global = GlobalPlaybackController();
+      final player = _RecordingController(volume: 1);
+      final seen = <double>[];
+
+      await global.requestPlay(player);
+      await setPlayerVolume(
+        player,
+        0,
+        onMuteToggled: (_) => seen.add(player.volume),
+      );
+      await setPlayerVolume(
+        player,
+        0.5,
+        onMuteToggled: (_) => seen.add(player.volume),
+      );
+
+      expect(seen, [0, 0.5]);
+    },
+  );
+
+  test('su Android mutare il player corrente non libera il posto', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final global = GlobalPlaybackController();
+    final first = _RecordingController(volume: 1);
+    final second = _RecordingController(volume: 1);
+
+    await global.requestPlay(first);
+    first.volume = 0;
+    await global.handleVolumeChanged(first);
+    await global.requestPlay(second);
+
+    expect(first.calls, ['play', 'pause']);
+    expect(second.calls, ['play']);
+  });
+
+  test(
+    'requestPause dal player muto mette in pausa lui, non l\'audibile',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final global = GlobalPlaybackController();
+      final audible = _RecordingController(volume: 1);
+      final muted = _RecordingController(volume: 0);
+
+      await global.requestPlay(audible);
+      await global.requestPlay(muted);
+      await global.requestPause(controller: muted);
+
+      expect(muted.calls, ['play', 'pause']);
+      expect(audible.calls, ['play']);
+      expect(global.currentVideoPlaying, same(audible));
+    },
+  );
+
+  test('requestPause dal player corrente lo ferma e libera il posto', () async {
+    final global = GlobalPlaybackController();
+    final audible = _RecordingController(volume: 1);
+
+    await global.requestPlay(audible);
+    await global.requestPause(controller: audible);
+
+    expect(audible.calls, ['play', 'pause']);
     expect(global.currentVideoPlaying, isNull);
   });
 
@@ -269,5 +382,43 @@ void main() {
 
     expect(slow.disposed, isTrue);
     expect(released, isTrue);
+  });
+
+  test('il volume di sistema che risale da zero lascia udibile solo l\'ultimo partito', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    final global = GlobalPlaybackController();
+    final first = _RecordingController(volume: 0);
+    final second = _RecordingController(volume: 0);
+
+    // Il sincronizzatore del volume, senza il widget: ogni player segue il
+    // volume condiviso.
+    void syncVolume() {
+      for (final player in [first, second]) {
+        player.volume = global.currentVolume;
+      }
+    }
+
+    global.registerController(first);
+    global.registerController(second);
+    global.addListener(syncVolume);
+    addTearDown(() {
+      global.removeListener(syncVolume);
+      global.unregisterController(first);
+      global.unregisterController(second);
+    });
+
+    await global.handleSystemVolume(0);
+    await global.requestPlay(first);
+    first.isPlaying = true;
+    await global.requestPlay(second);
+    second.isPlaying = true;
+
+    await global.handleSystemVolume(0.5);
+
+    expect(first.calls, ['play', 'pause']);
+    expect(second.calls, ['play']);
+    expect(global.currentVideoPlaying, same(second));
   });
 }

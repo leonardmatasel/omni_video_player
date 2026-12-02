@@ -12,7 +12,7 @@ import 'package:omni_video_player/omni_video_player/models/video_source_configur
 class OmniPlaylistController extends ChangeNotifier {
   OmniPlaylistController({
     required PlaylistConfiguration configuration,
-    PlaylistCallbacks? callbacks,
+    this._callbacks,
   }) : _items = List<VideoSourceConfiguration>.from(configuration.items),
        _currentIndex = configuration.items.isEmpty
            ? 0
@@ -21,8 +21,7 @@ class OmniPlaylistController extends ChangeNotifier {
                configuration.items.length - 1,
              ),
        _loop = configuration.loop,
-       _autoAdvance = configuration.autoAdvance,
-       _callbacks = callbacks {
+       _autoAdvance = configuration.autoAdvance {
     if (configuration.items.isEmpty) {
       throw ArgumentError.value(
         configuration.items,
@@ -41,6 +40,9 @@ class OmniPlaylistController extends ChangeNotifier {
 
   /// Set by the widget to re-mount the player when the current index changes.
   void Function(int index)? onSourceChangeRequested;
+
+  /// Set by the widget to replay the current video when it finishes alone in a loop.
+  void Function()? onReplayRequested;
 
   int get currentIndex => _currentIndex;
   VideoSourceConfiguration get currentSource => _items[_currentIndex];
@@ -79,13 +81,15 @@ class OmniPlaylistController extends ChangeNotifier {
 
   /// Called by the widget when the current video finishes.
   ///
-  /// Only acts when [autoAdvance] is enabled: advances to the next video, or
-  /// fires [PlaylistCallbacks.onPlaylistCompleted] when there is no next and
-  /// looping is off. In manual mode it does nothing (the player shows replay).
+  /// Only acts when [autoAdvance] is enabled. Advances to the next video; with
+  /// no next, a loop replays the current one ([onReplayRequested]) and otherwise
+  /// fires [PlaylistCallbacks.onPlaylistCompleted]. Manual mode does nothing.
   void handleVideoFinished() {
     if (_disposed || !_autoAdvance) return;
     if (hasNext) {
       next();
+    } else if (_loop) {
+      onReplayRequested?.call();
     } else {
       _callbacks?.onPlaylistCompleted?.call();
     }

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/player_ui_visibility_options.dart';
@@ -18,7 +18,9 @@ import 'package:omni_video_player/src/widgets/bottom_control_bar/gradient_bottom
 import 'package:omni_video_player/src/widgets/bottom_control_bar/video_playback_control_bar.dart';
 import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
+
 import '../../widgets/indicators/animated_skip_indicator.dart';
+
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// Overlay widget managing playback controls, gestures, and skip indicators.
@@ -209,6 +211,7 @@ class _OmniVideoPlayerControlsOverlayState
                   areControlsVisible,
                   ctrl,
                   opts,
+                  screenReader: MediaQuery.accessibleNavigationOf(context),
                 );
                 final isButtonVisible = _shouldShowCenterButton(
                   areControlsVisible,
@@ -279,7 +282,7 @@ class _OmniVideoPlayerControlsOverlayState
                               toggle();
                             },
                       onVerticalDragUpdate: onVerticalDragUpdateEnable
-                          ? _handleVerticalDrag
+                          ? (d) => _handleVerticalDrag(d, context)
                           : null,
                       child: OpaqueControlSurfaces(
                         opaque: widget.controller.requiresOpaqueControlButtons,
@@ -341,25 +344,27 @@ class _OmniVideoPlayerControlsOverlayState
           _toggleMute,
         ),
         if (config.playerUIVisibilityOptions.showFullScreenButton)
-          const SingleActivator(LogicalKeyboardKey.keyF): VoidCallbackIntent(
-            _toggleFullScreen,
-          ),
+          const SingleActivator(LogicalKeyboardKey.keyF): _FullscreenIntent(),
         if (widget.isFullScreenDisplay)
-          const SingleActivator(LogicalKeyboardKey.escape): VoidCallbackIntent(
-            _toggleFullScreen,
-          ),
+          const SingleActivator(LogicalKeyboardKey.escape): _FullscreenIntent(),
       },
       // Above the controls' semantics node: its own would land on the parent.
       includeSemantics: false,
-      child: Actions(
-        actions: {
-          // A focused button finds its own ActivateIntent first.
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => _togglePlayback(),
-          ),
-          VoidCallbackIntent: VoidCallbackAction(),
-        },
-        child: child,
+      // Under the overlay, as the button is: the grow starts from the inline player.
+      child: Builder(
+        builder: (inner) => Actions(
+          actions: {
+            // A focused button finds its own ActivateIntent first.
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) => _togglePlayback(),
+            ),
+            VoidCallbackIntent: VoidCallbackAction(),
+            _FullscreenIntent: CallbackAction<_FullscreenIntent>(
+              onInvoke: (_) => _toggleFullScreen(inner),
+            ),
+          },
+          child: child,
+        ),
       ),
     );
   }
@@ -389,6 +394,7 @@ class _OmniVideoPlayerControlsOverlayState
 
   void _seekBy(int seconds) {
     final ctrl = widget.controller;
+    if (ctrl.isLive || !ctrl.hasKnownDuration) return;
     final ms = (ctrl.currentPosition.inMilliseconds + seconds * 1000).clamp(
       0,
       ctrl.duration.inMilliseconds,
@@ -399,9 +405,7 @@ class _OmniVideoPlayerControlsOverlayState
   void _volumeBy(double step) {
     final ctrl = widget.controller;
     final value = (ctrl.volume + step).clamp(0.0, 1.0);
-    // Like the volume slider: raising it from mute reports the unmute.
-    if (ctrl.isMuted && value > 0) widget.callbacks.onMuteToggled?.call(false);
-    ctrl.volume = value;
+    setPlayerVolume(ctrl, value, onMuteToggled: widget.callbacks.onMuteToggled);
   }
 
   void _toggleMute() {
@@ -409,17 +413,20 @@ class _OmniVideoPlayerControlsOverlayState
     widget.callbacks.onMuteToggled?.call(widget.controller.volume == 0);
   }
 
-  void _toggleFullScreen() => widget.controller.switchFullScreenMode(
-    context,
-    pageBuilder: fullscreenPageBuilder(
-      widget.controller,
-      widget.configuration,
-      widget.callbacks,
-    ),
-    onToggle: widget.callbacks.onFullScreenToggled,
-    routeSettings:
-        widget.configuration.playerUIVisibilityOptions.fullscreenRouteSettings,
-  );
+  void _toggleFullScreen(BuildContext from) =>
+      widget.controller.switchFullScreenMode(
+        from,
+        pageBuilder: fullscreenPageBuilder(
+          widget.controller,
+          widget.configuration,
+          widget.callbacks,
+        ),
+        onToggle: widget.callbacks.onFullScreenToggled,
+        routeSettings: widget
+            .configuration
+            .playerUIVisibilityOptions
+            .fullscreenRouteSettings,
+      );
 
   // 🧱 LAYER BUILDERS ----------------------------------------------------------
 
@@ -641,14 +648,17 @@ class _OmniVideoPlayerControlsOverlayState
   bool _shouldShowOverlay(
     bool areControlsVisible,
     OmniPlaybackController ctrl,
-    PlayerUIVisibilityOptions opts,
-  ) {
+    PlayerUIVisibilityOptions opts, {
+    required bool screenReader,
+  }) {
     return ((ctrl.isPlaying || ctrl.isSeeking) &&
             opts.showVideoBottomControlsBar &&
             areControlsVisible &&
             !_isInDoubleTapState) ||
         opts.alwaysShowBottomControlsBar ||
-        (opts.showBottomControlsBarOnPause && !ctrl.isPlaying) ||
+        // With the reader the bar also stays in pause.
+        ((opts.showBottomControlsBarOnPause || screenReader) &&
+            !ctrl.isPlaying) ||
         (ctrl.isFullScreen &&
             ctrl.isFinished &&
             opts.showBottomControlsBarOnEndedFullscreen);
@@ -697,11 +707,16 @@ class _OmniVideoPlayerControlsOverlayState
     });
   }
 
-  void _handleVerticalDrag(DragUpdateDetails details) {
+  void _handleVerticalDrag(DragUpdateDetails details, BuildContext from) {
     if (details.primaryDelta != null && details.primaryDelta!.abs() > 10) {
-      _toggleFullScreen();
+      _toggleFullScreen(from);
     }
   }
+}
+
+/// Toggles fullscreen from the keys: its action passes a context under the player.
+class _FullscreenIntent extends Intent {
+  const _FullscreenIntent();
 }
 
 // 📚 Interaction states for overlay tap gestures

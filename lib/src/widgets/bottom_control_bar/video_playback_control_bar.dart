@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/widgets/bottom_control_bar/video_seek_bar.dart';
 import 'package:omni_video_player/src/widgets/bottom_control_bar/volume_slider_control.dart';

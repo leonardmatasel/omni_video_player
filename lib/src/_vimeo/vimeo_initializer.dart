@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_player_view.dart';
 import 'package:omni_video_player/src/api/vimeo_video_api.dart';

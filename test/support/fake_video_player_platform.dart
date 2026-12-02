@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -24,13 +25,44 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   /// Makes the next `play` fail, the way a dead platform side would.
   bool failPlay = false;
 
+  /// Makes the next players fail `initialize()` with a platform error.
+  bool failInit = false;
+
   /// Calls in completion order: `create`, `play`, `pause`, `seek:<ms>`,
   /// `dispose`.
   final List<String> calls = <String>[];
 
+  /// Speeds set on any player, in order.
+  final List<double> speeds = <double>[];
+
   final List<StreamController<VideoEvent>> _events =
       <StreamController<VideoEvent>>[];
+  final List<StreamController<VideoEvent>> _held =
+      <StreamController<VideoEvent>>[];
+  final Map<int, StreamController<VideoEvent>> _eventsById =
+      <int, StreamController<VideoEvent>>{};
   int _nextPlayerId = 0;
+
+  /// Reports that [playerId] started buffering; it never reports the end.
+  void sendBufferingStart(int playerId) {
+    _eventsById[playerId]!.add(
+      VideoEvent(eventType: VideoEventType.bufferingStart),
+    );
+  }
+
+  /// Lets the held players finish their `initialize()`.
+  void releaseInitialized() {
+    for (final events in _held) {
+      events.add(
+        VideoEvent(
+          eventType: VideoEventType.initialized,
+          duration: const Duration(seconds: 10),
+          size: size,
+        ),
+      );
+    }
+    _held.clear();
+  }
 
   @override
   Future<void> init() async {}
@@ -49,7 +81,16 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
     late StreamController<VideoEvent> events;
     events = StreamController<VideoEvent>(
       onListen: () {
-        if (holdInitialized) return;
+        if (holdInitialized) {
+          _held.add(events);
+          return;
+        }
+        if (failInit) {
+          events.addError(
+            PlatformException(code: 'init-failed', message: 'boom'),
+          );
+          return;
+        }
         events.add(
           VideoEvent(
             eventType: VideoEventType.initialized,
@@ -60,6 +101,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
       },
     );
     _events.add(events);
+    _eventsById[playerId] = events;
 
     return events.stream;
   }
@@ -92,7 +134,8 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Future<void> setVolume(int playerId, double volume) async {}
 
   @override
-  Future<void> setPlaybackSpeed(int playerId, double speed) async {}
+  Future<void> setPlaybackSpeed(int playerId, double speed) async =>
+      speeds.add(speed);
 
   @override
   Future<void> setMixWithOthers(bool mixWithOthers) async {}
@@ -106,5 +149,6 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
       events.close();
     }
     _events.clear();
+    _eventsById.clear();
   }
 }

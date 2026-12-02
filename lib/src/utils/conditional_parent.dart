@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 ///If [wrapWhen] is true, [child] is wrapped with [wrapWith]
 class ConditionalParent extends StatefulWidget {

@@ -1,0 +1,7 @@
+#!/bin/sh
+# aggiungi <cartella> [dev:]<pacchetto>@<versione>: la libreria nel pubspec di <cartella> (`.` o `example`).
+# Lo lancia ralph-implement fuori dal recinto, per la riga `Dipendenze` di un ticket.
+set -eu
+[ $# -eq 2 ] || { echo "uso: aggiungi <cartella> [dev:]<pacchetto>@<versione>" >&2; exit 2; }
+cd "$(git rev-parse --show-toplevel)/$1"
+exec fvm flutter pub add "${2%@*}:^${2##*@}"

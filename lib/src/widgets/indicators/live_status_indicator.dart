@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
 /// A small visual indicator used to signal that a live video stream is currently playing.

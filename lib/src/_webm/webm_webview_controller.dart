@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/material.dart';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_event_handler.dart';
@@ -31,9 +32,8 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   /// Failsafe so a dropped `seeked` event can't leave the seek stuck. (B4)
   Timer? _seekFallbackTimer;
 
-  bool? wasPlayingBeforeGoOnFullScreen;
-  double _volume = 100;
-  double _previousVolume = 100;
+  double _volume = 1.0;
+  double _previousVolume = 1.0;
   Duration _duration = Duration.zero;
   bool _hasKnownDuration = false;
   double _playbackSpeed = 1.0;
@@ -64,14 +64,14 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   WebmVideoWebViewController({
     required Duration duration, // Spesso zero all'inizio per i file web
     required bool isLive,
-    required Size size,
+    required this._size,
     required this.callbacks,
     required this.options,
     required this.videoUrlStr,
     required GlobalPlaybackController? globalController,
     required this.globalKeyPlayer,
     required this.isFile,
-  }) : _size = size {
+  }) {
     _duration = duration;
     _isLive = isLive;
     _globalController = globalController;
@@ -281,8 +281,8 @@ class WebmVideoWebViewController extends OmniPlaybackController {
 
   @override
   Future<void> pause({bool useGlobalController = true}) async {
-    if (useGlobalController && _globalController != null && !isFullScreen) {
-      return await _globalController.requestPause();
+    if (useGlobalController && _globalController != null) {
+      return await _globalController.requestPause(controller: this);
     } else {
       return _evaluate('pause()');
     }
@@ -291,7 +291,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   @override
   Future<void> play({bool useGlobalController = true}) async {
     _hasStarted = true;
-    if (useGlobalController && _globalController != null && !isFullScreen) {
+    if (useGlobalController && _globalController != null) {
       return await _globalController.requestPlay(this);
     } else {
       return _evaluate('play()');
@@ -303,6 +303,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
 
   /// WebKit can't seek WebM in a WebView on iOS without freezing the decoder,
   /// so seeking is disabled there (the UI hides the seek bar / skip gestures).
+  /// Created only on iOS today: the seek branch serves other platforms.
   @override
   bool get supportsSeek => !Platform.isIOS;
 
@@ -356,7 +357,6 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     if (isFullScreen) {
       Navigator.of(context).maybePop();
     } else {
-      wasPlayingBeforeGoOnFullScreen = isPlaying;
       isFullScreen = true;
       onToggle?.call(true);
 
@@ -375,6 +375,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     // replay by reloading the element from the start ("rebuild everything").
     if (!supportsSeek) {
       await _evaluate('restart()');
+      await play(useGlobalController: useGlobalController);
       return;
     }
     await pause(useGlobalController: useGlobalController);
@@ -388,8 +389,9 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   @override
   set volume(double value) {
     if (isDisposed) return;
-    _evaluate('setVolume($value)');
-    _volume = value;
+    final clamped = value.isNaN ? 0.0 : value.clamp(0.0, 1.0).toDouble();
+    _evaluate('setVolume($clamped)');
+    _volume = clamped;
     notifyListeners();
   }
 
@@ -432,7 +434,9 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   @override
   Future<void> setPlaybackSpeed(double speed) async {
     if (isDisposed) return;
-    if (speed <= 0) return;
+    if (speed <= 0) {
+      throw ArgumentError('Playback speed must be greater than 0');
+    }
     _playbackSpeed = speed;
     _evaluate('setPlaybackRate($speed)');
     notifyListeners();
@@ -440,7 +444,9 @@ class WebmVideoWebViewController extends OmniPlaybackController {
 
   @override
   void loadVideoSource(VideoSourceConfiguration videoSourceConfiguration) {
-    // Implementa reload se necessario
+    globalKeyPlayer.currentState?.refresh(
+      videoSourceConfiguration: videoSourceConfiguration,
+    );
   }
 
   @override

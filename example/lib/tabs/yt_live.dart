@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 
 class YTLive extends StatelessWidget {
@@ -18,7 +18,7 @@ class YTLive extends StatelessWidget {
           configuration: VideoPlayerConfiguration(
             videoSourceConfiguration: VideoSourceConfiguration.youtube(
               videoUrl: Uri.parse(
-                'https://www.youtube.com/watch?v=Cp4RRAEgpeU',
+                'https://www.youtube.com/watch?v=4xDzrJKXOOY',
               ),
             ),
             customPlayerWidgets: CustomPlayerWidgets().copyWith(
@@ -32,7 +32,7 @@ class YTLive extends StatelessWidget {
               showGradientBottomControl: true,
               useSafeAreaForBottomControls: true,
             ),
-            liveLabel: 'LIVE SANTA CLAUS VILLAGE',
+            liveLabel: 'LIVE LOFI GIRL',
             playerTheme: OmniVideoPlayerThemeData().copyWith(
               colors: VideoPlayerColorScheme().copyWith(
                 liveIndicator: Colors.white,

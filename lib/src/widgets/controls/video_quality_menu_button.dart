@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/models/omni_video_quality.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/utils/accessibility/accessible.dart';
@@ -42,34 +42,44 @@ class VideoQualityMenuButton extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 8),
           shrinkWrap: true,
-          children: qualityList == null
+          children: qualityList == null || qualityList!.isEmpty
               ? [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          currentQuality != null
-                              ? "${theme.labels.autoQualityLabel} (${currentQuality!.qualityString})"
-                              : theme.labels.autoQualityLabel,
-                          style: TextStyle(
-                            color: theme.colors.menuTextSelected,
-                            fontWeight: FontWeight.bold,
+                  // Without a row to focus, Esc and Tab never reach the menu.
+                  Accessible.clickable(
+                    selected: true,
+                    autofocus: true,
+                    onTap: dismissOverlay,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            currentQuality != null
+                                ? "${theme.labels.autoQualityLabel} (${currentQuality!.qualityString})"
+                                : theme.labels.autoQualityLabel,
+                            style: TextStyle(
+                              color: theme.colors.menuTextSelected,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ]
               : qualityList!.map((quality) {
                   final isSelected = quality == currentQuality;
+                  // No current quality: the first item takes the focus.
+                  final focusFirst =
+                      !qualityList!.contains(currentQuality) &&
+                      quality == qualityList!.first;
                   return Accessible.clickable(
                     selected: isSelected,
-                    autofocus: isSelected,
+                    autofocus: isSelected || focusFirst,
                     onTap: () {
                       onQualitySelected(quality);
                       dismissOverlay();

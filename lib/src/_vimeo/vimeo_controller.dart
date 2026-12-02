@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart'
     show OmniVideoPlayerInitializerState;
@@ -57,12 +57,15 @@ class VimeoController extends OmniPlaybackController {
 
   final VideoPlayerConfiguration options;
 
-  void _executeOrQueue(VoidCallback action) {
-    if (_isReady) {
-      action();
-    } else {
-      _onReadyQueue.add(action);
-    }
+  /// Runs [action] now, or once the player is ready; completes with it.
+  Future<void> _executeOrQueue(FutureOr<void> Function() action) {
+    if (_isReady) return Future.sync(action);
+    final done = Completer<void>();
+    _onReadyQueue.add(() {
+      Future.sync(action)
+          .then((_) => done.complete(), onError: done.completeError);
+    });
+    return done.future;
   }
 
   VimeoController._(
@@ -211,19 +214,18 @@ class VimeoController extends OmniPlaybackController {
   @override
   Future<void> play({bool useGlobalController = true}) async {
     hasStarted = true;
-    _executeOrQueue(() {
+    await _executeOrQueue(() {
       if (useGlobalController && _globalController != null) {
-        _globalController.requestPlay(this);
-      } else {
-        _evaluate("player.play();");
+        return _globalController.requestPlay(this);
       }
+      return _evaluate("player.play();");
     });
   }
 
   @override
   Future<void> pause({bool useGlobalController = true}) async {
     if (useGlobalController && _globalController != null) {
-      return await _globalController.requestPause();
+      return await _globalController.requestPause(controller: this);
     } else {
       await _evaluate("player.pause();");
     }

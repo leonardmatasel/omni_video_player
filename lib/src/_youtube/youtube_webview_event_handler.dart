@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/omni_video_quality.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
@@ -27,6 +29,9 @@ class YouTubeWebViewEventHandler {
   /// `handleStateChange` keeps firing while the duration is still unset.
   bool _initializing = false;
 
+  /// Diretta dedotta dal polling, da confermare al primo PLAYING.
+  bool _deducedLive = false;
+
   // -------------------------------------
   // 🎬 STATE CHANGE
   // -------------------------------------
@@ -52,6 +57,7 @@ class YouTubeWebViewEventHandler {
     // Handle state transitions
     switch (playerState) {
       case YoutubePlayerState.playing:
+        if (_deducedLive) await _reconcileDeducedLive();
         _handlePlayingState();
         break;
       case YoutubePlayerState.paused:
@@ -93,23 +99,10 @@ class YouTubeWebViewEventHandler {
           await Future.delayed(const Duration(milliseconds: 400));
         }
         if (durationSeconds == null || durationSeconds <= 0) {
-          // No fixed duration after three seconds of polling means there is no
-          // fixed duration: this is a live stream that reached us misclassified,
-          // because `isLive` is decided by a metadata lookup upstream
-          // (`youtube_initializer.dart`) that yields `false` whenever it fails —
-          // a blocked youtube_explode_dart request, for instance.
-          //
-          // Returning here left `isReady` false forever: the "a later state
-          // change will retry" this used to rely on never arrives, because the
-          // player sits at UNSTARTED and YouTube only emits another state change
-          // once something calls play. The result was a permanent spinner.
-          //
-          // ponytail: inferred from the poll rather than read from
-          // `getVideoData().isLive`, which would mean parsing a JSON blob back
-          // through the JS bridge. If a genuinely broken on-demand video ever
-          // lands here it gets a live-styled player instead of a spinner, which
-          // is the better of the two; read the flag properly if that shows up.
+          // Nessuna durata dopo il polling: diretta, o on-demand lento.
+          // Al primo PLAYING lo chiede a YouTube (`_reconcileDeducedLive`).
           controller.isLive = true;
+          _deducedLive = true;
         }
       }
 
@@ -135,6 +128,27 @@ class YouTubeWebViewEventHandler {
     }
   }
 
+  /// Chiede a YouTube `isLive`: solo `false` torna on-demand, il resto resta diretta.
+  Future<void> _reconcileDeducedLive() async {
+    _deducedLive = false;
+    final json = await controller.runJsonWithResult('getVideoData');
+    Object? data;
+    try {
+      data = jsonDecode(json);
+    } on FormatException {
+      return;
+    }
+    if (data is! Map || data['isLive'] != false) return;
+
+    final seconds = double.tryParse(
+      await controller.runWithResult('getDuration'),
+    )?.round();
+    if (controller.isDisposed || seconds == null || seconds <= 0) return;
+    controller
+      ..duration = Duration(seconds: seconds - 2)
+      ..isLive = false;
+  }
+
   Future<void> _applyInitialSettings(
     VideoSourceConfiguration sourceConfig,
   ) async {
@@ -151,7 +165,12 @@ class YouTubeWebViewEventHandler {
     if (sourceConfig.autoMuteOnStart) {
       controller.mute();
     } else {
-      controller.volume = sourceConfig.initialVolume;
+      // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
+      controller.volume =
+          sourceConfig.hasExplicitVolume ||
+              !sourceConfig.synchronizeMuteAcrossPlayers
+          ? sourceConfig.initialVolume
+          : GlobalPlaybackController().currentVolume;
     }
 
     // Apply playback speed
@@ -221,8 +240,10 @@ class YouTubeWebViewEventHandler {
   // -------------------------------------
 
   void handleError(Object? data) {
+    // 100: the video is private or removed, a reload can't bring it back.
+    // Set before hasError: its listeners run at once and would start a refresh.
+    if (data.toString() == '100') controller.isUnavailable = true;
     controller.hasError = true;
-    configuration.globalKeyInitializer.currentState?.refresh();
   }
 
   // -------------------------------------
@@ -239,7 +260,7 @@ class YouTubeWebViewEventHandler {
 
     controller.currentPosition = Duration(seconds: seconds);
 
-    // Loop when end of video is reached
+    // End of a non-live video: pause
     if (!controller.isLive &&
         controller.currentPosition >= controller.duration &&
         controller.duration != const Duration(seconds: 1) &&

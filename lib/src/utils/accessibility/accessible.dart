@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
 /// A tappable area the screen reader announces as a button, on every platform.

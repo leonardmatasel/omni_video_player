@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_overlay.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
@@ -143,6 +143,8 @@ class _GrowthState extends State<_Growth> {
   var _leaving = false;
 
   late Orientation _orientation;
+  // The screen's orientation before the page grew: where it turns back to.
+  Orientation? _restingOrientation;
   Orientation? _turningTo;
   Completer<void>? _turned;
 
@@ -164,6 +166,7 @@ class _GrowthState extends State<_Growth> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _orientation = MediaQuery.orientationOf(context);
+    _restingOrientation ??= _orientation;
     final turned = _turned;
     if (_orientation == _turningTo && turned != null && !turned.isCompleted) {
       turned.complete();
@@ -188,7 +191,8 @@ class _GrowthState extends State<_Growth> {
       _leaving = true;
       _settled = false;
     });
-    await _turn(_exit?.call());
+    // No orientation forced (null): the screen turns back to the resting one.
+    await _turn(_exit?.call() ?? _restingOrientation);
     if (widget.route.isActive) await widget.route.shrink();
   }
 

@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
+
 import 'package:http/http.dart' as http;
 
 class WebmMagicBytesChecker {
@@ -14,7 +14,10 @@ class WebmMagicBytesChecker {
     return true;
   }
 
-  static Future<bool> isNetworkWebm(String url) async {
+  static Future<bool> isNetworkWebm(
+    String url, {
+    Map<String, String>? httpHeaders,
+  }) async {
     // Fast path: decide from the URL extension with no network round-trip.
     // `uri.path` excludes the query string, so tokens like `?sig=...` don't
     // defeat the check. Only sniff the magic bytes when the extension is
@@ -29,26 +32,37 @@ class WebmMagicBytesChecker {
       return false;
     }
 
+    // The client always closes: a timeout alone does not abort the request.
+    final client = http.Client();
     try {
-      // Range request: download only the first 4 bytes to read the signature.
-      final response = await http.get(
-        Uri.parse(url),
-        headers: {'Range': 'bytes=0-3'},
-      );
-      return _verifySignature(response.bodyBytes);
+      return await _readSignature(
+        client,
+        url,
+        httpHeaders,
+      ).timeout(const Duration(seconds: 3));
     } catch (_) {
       return false;
+    } finally {
+      client.close();
     }
   }
 
-  static Future<bool> isAssetWebm(String assetPath) async {
-    try {
-      final data = await rootBundle.load(assetPath);
-      final bytes = data.buffer.asUint8List(0, 4);
-      return _verifySignature(bytes);
-    } catch (_) {
-      return false;
+  // Reads only until 4 bytes: a server ignoring Range must not send the whole file.
+  static Future<bool> _readSignature(
+    http.Client client,
+    String url,
+    Map<String, String>? httpHeaders,
+  ) async {
+    // Range request: source httpHeaders (e.g. Authorization) let protected sources answer.
+    final request = http.Request('GET', Uri.parse(url))
+      ..headers.addAll({...?httpHeaders, 'Range': 'bytes=0-3'});
+    final response = await client.send(request);
+    final head = <int>[];
+    await for (final chunk in response.stream) {
+      head.addAll(chunk);
+      if (head.length >= 4) break;
     }
+    return _verifySignature(head);
   }
 
   static Future<bool> isFileWebm(String filePath) async {

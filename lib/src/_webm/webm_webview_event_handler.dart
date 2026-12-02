@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
 import 'package:omni_video_player/omni_video_player/models/video_source_configuration.dart';
@@ -14,6 +15,9 @@ class WebmVideoWebViewEventHandler {
     this.configuration,
     this.callbacks,
   );
+
+  /// Flips on the first `Ready`: later ones come from `restart()` (`load()`).
+  bool _initialized = false;
 
   // -------------------------------------
   // 🏁 READY / LOADED METADATA
@@ -33,6 +37,13 @@ class WebmVideoWebViewEventHandler {
       }
     }
     handleVideoSize(data);
+
+    if (_initialized) {
+      // load() azzera la velocita': si riapplica quella corrente.
+      controller.setPlaybackSpeed(controller.playbackSpeed);
+      return;
+    }
+    _initialized = true;
 
     // Impostazioni iniziali
     final sourceConfig = configuration.videoSourceConfiguration;
@@ -56,7 +67,12 @@ class WebmVideoWebViewEventHandler {
     if (sourceConfig.autoMuteOnStart) {
       controller.mute();
     } else {
-      controller.volume = sourceConfig.initialVolume;
+      // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
+      controller.volume =
+          sourceConfig.hasExplicitVolume ||
+              !sourceConfig.synchronizeMuteAcrossPlayers
+          ? sourceConfig.initialVolume
+          : GlobalPlaybackController().currentVolume;
     }
 
     // Speed
@@ -66,8 +82,10 @@ class WebmVideoWebViewEventHandler {
     // Nota: Su Web/Mobile browser autoplay con audio spesso è bloccato.
     // Il video deve essere mutato o richiedere gesto utente.
     // InAppWebView "mediaPlaybackRequiresUserGesture: false" aiuta molto qui.
-    if (sourceConfig.autoPlay) {
-      controller.play(useGlobalController: false);
+    // Fuori schermo parte alla visibilita, come nella vista.
+    if (sourceConfig.autoPlay &&
+        (controller.isFullyVisible || controller.hasStarted)) {
+      controller.play();
     }
   }
 
@@ -129,22 +147,21 @@ class WebmVideoWebViewEventHandler {
   void handlePlaybackProgress(Object? data) {
     if (data == null || data is! Map<String, dynamic>) return;
 
-    final currentSec = data['currentTime'];
-    if (currentSec is num) {
-      controller.currentPosition = Duration(
-        milliseconds: (currentSec * 1000).toInt(),
-      );
-    }
-
-    // The real WebM duration usually only becomes known after playback starts,
-    // so keep correcting it here (drives the seek bar, total time, and the
-    // end/replay state that were stuck because duration stayed 0).
+    // Durata prima della posizione: il setter della posizione scarta i valori
+    // oltre la durata, e finche' c'e' il segnaposto perderebbe il primo tick.
     final durationSec = data['duration'];
     if (durationSec is num && durationSec.isFinite && durationSec > 0) {
       // Assegna sempre: il setter dedup, e una durata identica al placeholder
       // (un video reale da un secondo) va comunque marcata come nota.
       controller.duration = Duration(
         milliseconds: (durationSec * 1000).toInt(),
+      );
+    }
+
+    final currentSec = data['currentTime'];
+    if (currentSec is num) {
+      controller.currentPosition = Duration(
+        milliseconds: (currentSec * 1000).toInt(),
       );
     }
   }
@@ -156,6 +173,5 @@ class WebmVideoWebViewEventHandler {
   void handleError(Object? data) {
     debugPrint("WebVideo Error: $data");
     controller.hasError = true;
-    configuration.globalKeyInitializer.currentState?.refresh();
   }
 }

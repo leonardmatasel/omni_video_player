@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -371,6 +371,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(controls, findsOneWidget);
       expect(_Probe.mounts, 1);
+
+      Navigator.of(buttonContext).maybePop();
+      await settle(tester);
+    });
+
+    testWidgets('il tasto F cresce dal video come il bottone', (tester) async {
+      final controller = _StillController();
+      final (playerKey, buttonContext) = await pumpHost(tester, controller);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      expectRect(tester.getRect(find.byKey(playerKey)), inlineRect);
+
+      await tester.pump(const Duration(milliseconds: 150));
+      final halfway = tester.getRect(find.byKey(playerKey));
+      expect(halfway.width, greaterThan(inlineRect.width));
+      expect(halfway.width, lessThan(fullRect.width));
+
+      await tester.pumpAndSettle();
+      expectRect(tester.getRect(find.byKey(playerKey)), fullRect);
 
       Navigator.of(buttonContext).maybePop();
       await settle(tester);
@@ -853,6 +875,37 @@ void main() {
 
         await settle(tester);
         expect(system, [showBars, allOrientations]);
+      });
+
+      testWidgets('senza restoreOrientationsAfterFullscreen il ritorno aspetta '
+          'che lo schermo torni com era', (tester) async {
+        final controller = _StillController();
+        final (playerKey, buttonContext) = await pumpHost(tester, controller);
+        // Aperto in verticale: lo schermo deve tornare cosi.
+        tester.view.physicalSize = const Size(600, 800);
+        await tester.pump();
+        controller.switchFullScreenMode(
+          buttonContext,
+          pageBuilder: (_) => _fullscreenPage(controller),
+        );
+        await tester.pump();
+        tester.view.physicalSize = const Size(800, 600);
+        await tester.pumpAndSettle();
+        expect(fullscreen, findsOneWidget);
+
+        Navigator.of(buttonContext).maybePop();
+        await startExit(tester);
+        await tester.pump(const Duration(milliseconds: 150));
+        expectRect(tester.getRect(find.byKey(playerKey)), fullRect);
+
+        tester.view.physicalSize = const Size(600, 800);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(tester.getRect(find.byKey(playerKey)).width, lessThan(600));
+
+        await settle(tester);
+        expect(fullscreen, findsNothing);
       });
 
       testWidgets('con enableOrientationLock spento si ripristina solo '

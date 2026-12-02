@@ -7,6 +7,7 @@ class YoutubeWebViewConfiguration {
   final bool forceWebViewOnly;
 
   /// Fall back to the WebView player if native stream extraction fails.
+  /// Live streams always use the WebView, whatever this flag is set to.
   final bool enableFallback;
 
   /// Use YouTube's native center play/pause + double-tap (interactive iframe).
@@ -14,10 +15,9 @@ class YoutubeWebViewConfiguration {
   /// iframe.
   final bool useNativeControls;
 
-  /// Called when the user taps a link in the YouTube player that would navigate
-  /// away (e.g. "Watch on YouTube", the title, channel, related videos, share).
-  /// The navigation is always blocked; use this to react (e.g. open the URL with
-  /// url_launcher). When null, the link is simply blocked.
+  /// Called when the user taps a link in the YouTube WebView that would navigate
+  /// away (e.g. "Watch on YouTube", the title, share). The navigation is blocked;
+  /// on web the iframe is plain, so links work and this is never called.
   final void Function(Uri url)? onExternalLink;
 
   const YoutubeWebViewConfiguration({

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_initializer_factory.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playlist_controller.dart';
+import 'package:omni_video_player/omni_video_player/models/playlist_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/playlist_configuration.dart';
 import 'package:omni_video_player/omni_video_player/models/video_source_configuration.dart';
 
@@ -63,6 +64,35 @@ void main() {
       expect(c.currentIndex, 0);
       expect(c.previous(), true);
       expect(c.currentIndex, 2);
+    });
+  });
+
+  group('autoAdvance end of queue', () {
+    test('loop with one item replays it and never completes the playlist', () {
+      var completed = 0;
+      var replays = 0;
+      final c = OmniPlaylistController(
+        configuration: cfg(1, loop: true, autoAdvance: true),
+        callbacks: PlaylistCallbacks(onPlaylistCompleted: () => completed++),
+      );
+      c.onReplayRequested = () => replays++;
+      c.handleVideoFinished();
+      expect(replays, 1);
+      expect(completed, 0);
+      expect(c.currentIndex, 0);
+    });
+
+    test('without loop the last item completes the playlist', () {
+      var completed = 0;
+      var replays = 0;
+      final c = OmniPlaylistController(
+        configuration: cfg(1, autoAdvance: true),
+        callbacks: PlaylistCallbacks(onPlaylistCompleted: () => completed++),
+      );
+      c.onReplayRequested = () => replays++;
+      c.handleVideoFinished();
+      expect(completed, 1);
+      expect(replays, 0);
     });
   });
 

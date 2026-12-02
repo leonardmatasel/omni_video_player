@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_youtube/youtube_webview_event_handler.dart';
@@ -28,6 +29,9 @@ class YouTubeWebViewController extends OmniPlaybackController {
   bool _isBuffering = false;
   bool _isFullyVisible = false;
   bool _isLoadedVideo = false;
+
+  /// The iframe answered error 100: private, removed or missing video.
+  bool isUnavailable = false;
   bool? wasPlayingBeforeGoOnFullScreen;
   Timer? _resizeWindow;
 
@@ -84,13 +88,13 @@ class YouTubeWebViewController extends OmniPlaybackController {
   YouTubeWebViewController({
     required Duration duration,
     required bool isLive,
-    required Size size,
+    required this._size,
     required this.callbacks,
     required this.options,
     required String videoId,
     required GlobalPlaybackController? globalController,
     required this.globalKeyPlayer,
-  }) : _size = size {
+  }) {
     _duration = duration;
     _isLive = isLive;
     _videoId = videoId;
@@ -218,6 +222,16 @@ class YouTubeWebViewController extends OmniPlaybackController {
     return result?.toString() ?? '';
   }
 
+  /// Come [runWithResult], ma per i metodi che tornano un oggetto: il JSON.
+  Future<String> runJsonWithResult(String functionName) async {
+    final result = await webViewController?.evaluateJavascript(
+      source:
+          "(function(){try{return JSON.stringify(player.$functionName());}"
+          "catch(e){return '';}})();",
+    );
+    return result?.toString() ?? '';
+  }
+
   Future<void> _evaluate(String js) async {
     if (_webViewController == null) return;
     try {
@@ -327,13 +341,6 @@ class YouTubeWebViewController extends OmniPlaybackController {
     notifyListeners();
   }
 
-  /// The IFrame reports the position quantised to whole seconds and rounds the
-  /// duration, so the last reported position before the end can be a full
-  /// second short. This is not slack proportional to length — a five-second
-  /// video needs exactly as much of it as a five-minute one.
-  @override
-  Duration get finishedThreshold => duration - const Duration(seconds: 1);
-
   @override
   bool get isFullScreen => _isFullScreen;
 
@@ -375,8 +382,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
   @override
   Future<void> pause({bool useGlobalController = true}) async {
     wasPlayingBeforeGoOnFullScreen = null;
-    if (useGlobalController && _globalController != null && !isFullScreen) {
-      return await _globalController.requestPause();
+    if (useGlobalController && _globalController != null) {
+      return await _globalController.requestPause(controller: this);
     } else {
       return run('pauseVideo');
     }
@@ -385,7 +392,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
   @override
   Future<void> play({bool useGlobalController = true}) async {
     _hasStarted = true;
-    if (useGlobalController && _globalController != null && !isFullScreen) {
+    if (useGlobalController && _globalController != null) {
       return await _globalController.requestPlay(this);
     } else {
       return await webViewController?.evaluateJavascript(source: 'play();');

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
@@ -14,10 +14,14 @@ import 'package:omni_video_player/src/controllers/global_volume_synchronizer.dar
 import 'package:omni_video_player/src/_core/utils/omni_video_player_initializer_factory.dart';
 import 'package:omni_video_player/src/_core/omni_video_player_error_view.dart';
 import 'package:omni_video_player/src/_core/omni_video_player_thumbnail.dart';
+import 'package:omni_video_player/src/_youtube/youtube_webview_controller.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart'
+    show VideoUnavailableException;
 
 import '../../omni_video_player/models/video_source_configuration.dart';
 import '../_vimeo/model/vimeo_video_info.dart';
+
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// Initializes and builds an [OmniPlaybackController] and player UI.
@@ -75,8 +79,15 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   ImageStream? _thumbnailStream;
   late final _thumbnailListener = ImageStreamListener(_onThumbnailResolved);
 
+  /// Auto-fullscreen opens once per widget: refresh, recovery and return on
+  /// screen don't reopen it.
+  bool _autoFullScreenDone = false;
+
   bool _isLoading = true;
   bool _hasError = false;
+
+  /// YouTube says the video is private, removed or missing: no retry helps.
+  bool _isUnavailable = false;
 
   /// Budget for init/playback/network recovery attempts.
   int _errorRetryCount = 0;
@@ -208,6 +219,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     _controller = null;
     _isLoading = true;
     _hasError = false;
+    _isUnavailable = false;
   }
 
   // 🚀 INITIALIZATION
@@ -249,15 +261,21 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
       );
 
       _controller = await initStrategy.initialize();
-      if (!mounted) return;
+      if (!mounted) {
+        await _controller?.dispose();
+        _controller = null;
+        return;
+      }
 
       if (_controller != null) {
         _controller!.addListener(_onControllerStateChanged);
         _startReadyTimeout(_controller!);
-        if (widget
-            .configuration
-            .videoSourceConfiguration
-            .autoFullScreenAtStart) {
+        if (!_autoFullScreenDone &&
+            widget
+                .configuration
+                .videoSourceConfiguration
+                .autoFullScreenAtStart) {
+          _autoFullScreenDone = true;
           _controller!.switchFullScreenMode(
             context,
             routeSettings: widget
@@ -292,6 +310,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
         }
       }
 
+      _isUnavailable = e is VideoUnavailableException;
       _hasError = true;
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -324,6 +343,17 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     if (!mounted) return;
     final controller = _controller;
     if (controller == null || controller.isDisposed) return;
+
+    if (controller is YouTubeWebViewController && controller.isUnavailable) {
+      _readyTimeoutTimer?.cancel();
+      if (!_hasError) {
+        setState(() {
+          _isUnavailable = true;
+          _hasError = true;
+        });
+      }
+      return;
+    }
 
     // Ready → cancel the failsafe timeout so it can't refresh a healthy player. (A5)
     if (controller.isReady) _readyTimeoutTimer?.cancel();
@@ -434,6 +464,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
         onVisibilityChanged: (info) {
           if (info.visibleFraction > 0.1 &&
               !_isLoading &&
+              !_isUnavailable &&
               (_controller == null || _controller!.isDisposed)) {
             debugPrint(
               'OmniVideoPlayer: Re-initializing disposed/error player on visibility',
@@ -550,7 +581,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
         borderRadius: BorderRadius.circular(theme.shapes.borderRadius),
         child:
             widget.configuration.customPlayerWidgets.errorPlaceholder ??
-            const OmniVideoPlayerErrorView(),
+            OmniVideoPlayerErrorView(isUnavailable: _isUnavailable),
       ),
     );
   }

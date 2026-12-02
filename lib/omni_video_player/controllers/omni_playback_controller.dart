@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:video_player/video_player.dart';
 
@@ -142,8 +142,7 @@ abstract class OmniPlaybackController with ChangeNotifier {
   /// The default gives up the last 200ms, but never more than the last tenth of
   /// the media: a fixed amount would call a 300ms clip finished a third of the
   /// way in. Backends whose reported position is coarser override this with
-  /// their own finish line rather than adjusting a shared number — see the
-  /// YouTube controller, where the position arrives quantised to whole seconds.
+  /// their own finish line rather than adjusting a shared number.
   Duration get finishedThreshold {
     const slack = Duration(milliseconds: 200);
     return duration - (slack < duration * 0.1 ? slack : duration * 0.1);

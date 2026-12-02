@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
@@ -320,7 +320,13 @@ class GenericPlaybackController extends OmniPlaybackController {
 
       await pause(useGlobalController: false);
 
-      if (!await _swapVideoController(newUrl, volume: currentVolume)) return;
+      if (!await _swapVideoController(newUrl, volume: currentVolume)) {
+        if (wasPlaying && !_isDisposed) {
+          await play(useGlobalController: false);
+        }
+
+        return;
+      }
       currentVideoQuality = newQuality;
 
       await seekTo(currentPos);
@@ -334,8 +340,8 @@ class GenericPlaybackController extends OmniPlaybackController {
 
   /// Replaces the native player with a fresh one on the same [url], at zero.
   ///
-  /// Returns false if this controller was disposed meanwhile. The caller holds
-  /// the [_swappingController] lock and decides position and playback.
+  /// False if disposed meanwhile or if the new player fails or times out on
+  /// initialize; the old one stays. The caller holds [_swappingController].
   Future<bool> _swapVideoController(Uri url, {required double volume}) async {
     final newController = VideoPlaybackController.uri(
       url,
@@ -343,7 +349,14 @@ class GenericPlaybackController extends OmniPlaybackController {
       mixWithOthers: mixWithOthers,
       httpHeaders: httpHeaders ?? const <String, String>{},
     );
-    await newController.initialize();
+    try {
+      await newController.initialize().timeout(const Duration(seconds: 30));
+    } catch (error) {
+      unawaited(newController.dispose());
+      debugPrint('Player rebuild failed, keeping the current one: $error');
+
+      return false;
+    }
     if (_isDisposed) {
       await newController.dispose();
 
@@ -354,6 +367,7 @@ class GenericPlaybackController extends OmniPlaybackController {
     // then attach — so [_onControllerUpdate] never reads a half-swapped or
     // already-disposed controller. (B3)
     final old = videoController;
+    final speed = old.value.playbackSpeed;
     old.removeListener(_onControllerUpdate);
     videoController = newController;
     videoController.addListener(_onControllerUpdate);
@@ -361,6 +375,8 @@ class GenericPlaybackController extends OmniPlaybackController {
     sharedPlayerNotifier.value = VideoPlayer(key: GlobalKey(), newController);
 
     videoController.setVolume(volume);
+    // A fresh player starts at 1.0; the separate audio keeps the chosen speed.
+    if (speed != 1.0) await newController.setPlaybackSpeed(speed);
     await old.dispose();
 
     return true;
@@ -406,9 +422,18 @@ class GenericPlaybackController extends OmniPlaybackController {
   }
 
   @override
-  Future<void> seekTo(
+  Future<void> seekTo(Duration position, {skipHasPlaybackStarted = false}) =>
+      _seek(
+        position,
+        skipHasPlaybackStarted: skipHasPlaybackStarted,
+        askApp: true,
+      );
+
+  /// [askApp] false skips onSeekRequest: the caller already asked the app.
+  Future<void> _seek(
     Duration position, {
-    skipHasPlaybackStarted = false,
+    required bool skipHasPlaybackStarted,
+    required bool askApp,
   }) async {
     // Latest-wins: a newer seekTo supersedes this one so their async steps
     // can't interleave into an incoherent pause/resume. (B1)
@@ -422,7 +447,8 @@ class GenericPlaybackController extends OmniPlaybackController {
       position = duration;
     }
 
-    if (callbacks.onSeekRequest != null &&
+    if (askApp &&
+        callbacks.onSeekRequest != null &&
         !callbacks.onSeekRequest!(position)) {
       isSeeking = false;
       return;
@@ -494,7 +520,7 @@ class GenericPlaybackController extends OmniPlaybackController {
     // 2. Attesa Audio Buffering (CRUCIALE PER SEEK LUNGHI)
     // Se l'audio controller esiste e sta bufferizzando, dobbiamo aspettarlo
     if (audioController != null && audioController!.value.isBuffering) {
-      await _waitForAudioBuffer();
+      await _waitForBuffer(audioController!);
     }
 
     // 3. Avvio Video
@@ -554,22 +580,6 @@ class GenericPlaybackController extends OmniPlaybackController {
     step: const Duration(milliseconds: 100),
   );
 
-  Future<void> _waitForAudioBuffer() async {
-    final int timeoutMs = 10000;
-    final int stepMs = 100;
-    int elapsed = 0;
-
-    while (elapsed < timeoutMs) {
-      if (audioController != null &&
-          !audioController!.value.isBuffering &&
-          audioController!.value.isInitialized) {
-        break;
-      }
-      await Future.delayed(Duration(milliseconds: stepMs));
-      elapsed += stepMs;
-    }
-  }
-
   @override
   Future<void> play({bool useGlobalController = true}) async {
     _hasStarted = true;
@@ -591,7 +601,7 @@ class GenericPlaybackController extends OmniPlaybackController {
     _wasPlayingBeforeSeek = false;
 
     if (useGlobalController && _globalController != null) {
-      return await _globalController.requestPause();
+      return await _globalController.requestPause(controller: this);
     } else {
       await Future.wait([
         if (audioController != null) audioController!.pause(),
@@ -640,7 +650,17 @@ class GenericPlaybackController extends OmniPlaybackController {
 
     await pause(useGlobalController: useGlobalController);
 
-    final url = videoUrl;
+    // Same contract as the seek path: a refused zero is no replay, on every
+    // platform.
+    if (callbacks.onSeekRequest != null &&
+        !callbacks.onSeekRequest!(Duration.zero)) {
+      _isReplaying = false;
+      notifyListeners();
+
+      return;
+    }
+
+    final url = qualityUrls?[currentVideoQuality] ?? videoUrl;
     if (_replayRebuildsPlayer && url != null && !_swappingController) {
       _swappingController = true;
       // Rebuilding means an initialize: without this the UI sits on the
@@ -657,12 +677,15 @@ class GenericPlaybackController extends OmniPlaybackController {
 
           return;
         }
+        // Il play di video_player riavvolge solo a durata esatta: a zero
+        // l'audio riparte da capo.
+        await audioController?.seekTo(Duration.zero);
       } finally {
         _swappingController = false;
         isSeeking = false;
       }
     } else {
-      await seekTo(Duration.zero);
+      await _seek(Duration.zero, skipHasPlaybackStarted: false, askApp: false);
     }
 
     await play(useGlobalController: useGlobalController);
@@ -690,7 +713,7 @@ class GenericPlaybackController extends OmniPlaybackController {
     audioController?.removeListener(_onControllerUpdate);
 
     if (_globalController?.currentVideoPlaying == this) {
-      _globalController?.requestPause();
+      _globalController?.requestPause(controller: this);
     }
 
     await videoController.dispose();

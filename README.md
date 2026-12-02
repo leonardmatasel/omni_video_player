@@ -39,7 +39,7 @@ Stop juggling multiple packages for different video sources. **omni_video_player
 | **Network (.mp4/etc)** | ✅       | ✅   | -                                      | ✅   | Standard streaming.                               |
 | **Assets/Files**       | ✅       | ✅   | -                                      | ✅   | Local storage & bundle support.                   |
 | **AVI**                | ✅       | ❌   | -                                      | ✅   | Not supported on iOS (OS limitation).             |
-| **WebM**               | ✅       | ❌   | ✅                                      | ✅   | **Requires WebView on iOS** (no native support); **seeking is disabled on iOS** (WebKit can't seek WebM without freezing). |
+| **WebM**               | ✅       | ❌   | ✅                                      | ✅   | **Requires WebView on iOS** (no native support), so on iOS WebM plays from a URL or a file, **not from bundled assets**; **seeking is disabled on iOS** (WebKit can't seek WebM without freezing). |
 
 <br>
 

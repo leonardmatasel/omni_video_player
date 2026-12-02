@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/models/custom_overlay_layer.dart';
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 

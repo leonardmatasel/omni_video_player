@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/utils/accessibility/accessible.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 import 'package:omni_video_player/src/widgets/opaque_control_surfaces.dart';
 
 /// A play/pause toggle button with animated icon and optional replay support.
@@ -62,6 +64,7 @@ class VideoPlayPauseButton extends StatefulWidget {
 class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _iconAnimationController;
+  bool _reduceMotion = false;
 
   OmniPlaybackController get controller => widget.controller;
 
@@ -74,6 +77,12 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
       duration: const Duration(milliseconds: 400),
     );
     controller.addListener(_updateIconAnimation);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = reduceMotionOf(context);
   }
 
   @override
@@ -93,7 +102,9 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
     if (!mounted) return;
 
     setState(() {
-      if (controller.isPlaying) {
+      if (_reduceMotion) {
+        _iconAnimationController.value = controller.isPlaying ? 1 : 0;
+      } else if (controller.isPlaying) {
         _iconAnimationController.forward();
       } else {
         _iconAnimationController.reverse();
@@ -137,7 +148,9 @@ class _VideoPlayPauseButtonState extends State<VideoPlayPauseButton>
             borderRadius: BorderRadius.circular(200),
           ),
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 600),
+            duration: _reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 600),
             switchInCurve: Curves.easeInOut,
             switchOutCurve: Curves.fastOutSlowIn,
             transitionBuilder: (child, animation) =>
@@ -202,4 +215,26 @@ void togglePlayback(
   } else {
     controller.isPlaying ? controller.pause() : controller.play();
   }
+}
+
+/// Sets [controller]'s volume from the keyboard or the slider. Crossing mute in
+/// either direction reports it through [onMuteToggled] and updates the global
+/// exclusivity, without changing the shared volume.
+Future<void> setPlayerVolume(
+  OmniPlaybackController controller,
+  double value, {
+  void Function(bool isMuted)? onMuteToggled,
+}) async {
+  final leavesMute = controller.isMuted && value > 0;
+  final entersMute = !controller.isMuted && value == 0;
+  controller.volume = value;
+  if (leavesMute) onMuteToggled?.call(false);
+  if (entersMute) onMuteToggled?.call(true);
+  if (!leavesMute && !entersMute) return;
+  await GlobalPlaybackController()
+      .handleVolumeChanged(controller)
+      .catchError(
+        (e) =>
+            debugPrint('Failed to update exclusivity after volume change: $e'),
+      );
 }

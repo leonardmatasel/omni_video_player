@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
 /// A widget that smoothly transitions between child widgets using a fade overlay effect.

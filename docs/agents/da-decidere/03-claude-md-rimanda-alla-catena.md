@@ -2,7 +2,7 @@
 
 Tipo: retro
 Da: yt-webview-controlli
-Stato: accettata
+Stato: da applicare
 Cambia: CLAUDE.md
 
 ## Proposta

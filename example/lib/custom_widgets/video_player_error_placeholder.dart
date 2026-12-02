@@ -1,6 +1,6 @@
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -63,7 +63,7 @@ class VideoPlayerErrorPlaceholder extends StatelessWidget {
                     } else {
                       try {
                         await launchUrl(Uri.parse(videoUrlToOpenExternally!));
-                      } catch (e, _) {
+                      } catch (e) {
                         /*logger.w(
                           'Failed to launch external video URL',
                           error: e,

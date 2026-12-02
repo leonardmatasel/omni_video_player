@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
@@ -146,15 +146,22 @@ void main() {
     });
   });
 
-  group('isFinished — YouTube allarga la tolleranza a un secondo', () {
-    test('è finito un secondo prima della fine', () {
+  group('isFinished — YouTube usa la tolleranza di default', () {
+    test('non è finito un secondo prima della fine', () {
       final c = _youtube()..hasStarted = true;
 
       c.duration = const Duration(seconds: 100); // la strada del duration poll
       c.currentPosition = const Duration(milliseconds: 99000);
 
-      // L'iframe arrotonda la durata e la posizione non raggiunge l'ultimo
-      // fotogramma: la tolleranza larga è deliberata, non una svista.
+      expect(c.isFinished, isFalse);
+    });
+
+    test('è finito a 200ms dalla fine', () {
+      final c = _youtube()..hasStarted = true;
+
+      c.duration = const Duration(seconds: 100);
+      c.currentPosition = const Duration(milliseconds: 99800);
+
       expect(c.isFinished, isTrue);
     });
 

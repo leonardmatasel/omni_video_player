@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
 /// A default error placeholder widget for the video player.
@@ -12,7 +12,10 @@ class OmniVideoPlayerErrorView extends StatelessWidget {
   ///
   /// If [videoUrlToOpenExternally] is provided, a button is shown
   /// that allows the user to open the video in an external app.
-  const OmniVideoPlayerErrorView({super.key});
+  const OmniVideoPlayerErrorView({super.key, this.isUnavailable = false});
+
+  /// Shows [VideoPlayerLabelTheme.videoUnavailableMessage] instead of the generic error.
+  final bool isUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +32,9 @@ class OmniVideoPlayerErrorView extends StatelessWidget {
             Icon(theme.icons.error, color: theme.colors.textError, size: 42),
             const SizedBox(height: 16),
             Text(
-              theme.labels.errorMessage,
+              isUnavailable
+                  ? theme.labels.videoUnavailableMessage
+                  : theme.labels.errorMessage,
               style: TextStyle(color: theme.colors.textError),
               textAlign: TextAlign.center,
             ),

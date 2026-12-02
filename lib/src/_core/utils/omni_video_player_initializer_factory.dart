@@ -65,6 +65,7 @@ class OmniVideoPlayerInitializerFactory {
         if (isIos && sourceConfig.videoUrl != null) {
           final isWebm = await WebmMagicBytesChecker.isNetworkWebm(
             sourceConfig.videoUrl!.toString(),
+            httpHeaders: sourceConfig.httpHeaders,
           );
           if (isWebm) {
             return _webVideoWebView(

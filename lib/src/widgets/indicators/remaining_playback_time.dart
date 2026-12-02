@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
 /// A widget that displays the remaining time of a video in `HH:MM:SS` or `MM:SS` format.

@@ -1,8 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'dart:ui_web' as ui_web;
 import 'package:web/web.dart' as web;
-export 'package:omni_video_player/src/_vimeo/web/web_listener_stub.dart'
-    if (dart.library.js_interop) 'package:omni_video_player/src/_vimeo/web/web_listener_web.dart';
 
 class VimeoVideoPlayer extends StatefulWidget {
   final String videoId;

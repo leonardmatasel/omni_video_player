@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import 'progress_bar.dart';
@@ -43,10 +43,9 @@ class _ProgressBarWithPreviewState extends State<ProgressBarWithPreview> {
   @override
   void initState() {
     super.initState();
-    // Only spin up the (second, hidden) preview decoder when the scrubbing
-    // preview is actually shown. Otherwise it doubled the native decoders and
-    // HTTP range-requests on the same source for no visible benefit.
-    if (!widget.showScrubbingThumbnailPreview) return;
+    // The preview decoder is opened only when it can show: a preview needs
+    // seeking, and without it the source is never drawn.
+    if (!widget.showScrubbingThumbnailPreview || !widget.allowSeeking) return;
     if (widget.controller.videoUrl != null) {
       _previewController = VideoPlayerController.networkUrl(
         widget.controller.videoUrl!,

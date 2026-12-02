@@ -10,7 +10,7 @@ import 'package:example/tabs/webm_network_link.dart';
 import 'package:example/tabs/yt.dart';
 import 'package:example/tabs/yt_live.dart';
 import 'package:example/tabs/yt_web.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(

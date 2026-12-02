@@ -2,7 +2,7 @@
 
 Tipo: adr
 Da: gh-55-boxfit
-Stato: accettata
+Stato: applicata
 Cambia: docs/adr/ (via domain-modeling)
 
 ## Proposta

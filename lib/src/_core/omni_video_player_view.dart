@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_callbacks.dart';
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
@@ -177,11 +177,10 @@ class _OmniVideoPlayerViewState extends State<OmniVideoPlayerView> {
         config.videoSourceConfiguration.pauseWhenOutOfView &&
         !controller.isFullScreen) {
       final src = config.videoSourceConfiguration;
-      // Default: fully release the controller off-screen to free the native
-      // decoder/heap; it re-initializes at the same position on return. Keep
-      // the old pause-only behavior when the caller opted to keep the player
-      // alive or for live streams (which can't resume at a position).
-      if (!src.keepAlive && !controller.isLive) {
+      // Released off-screen and re-initialized at its position on return.
+      // Only paused with keepAlive, and where it can't resume at a position:
+      // live streams and no seek (WebM on iOS).
+      if (!src.keepAlive && !controller.isLive && controller.supportsSeek) {
         widget.onReleaseForOffView?.call();
       } else if (controller.isPlaying) {
         controller.pause(useGlobalController: false);

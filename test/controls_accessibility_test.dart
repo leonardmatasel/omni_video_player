@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,17 +34,17 @@ final _transparentPng = base64Decode(
 /// seek_loader_test.dart).
 class _Controller extends WebmVideoWebViewController {
   _Controller({
-    bool playing = false,
+    this._playing = false,
     this.finished = false,
     this.currentVolume = 1,
     this.fullScreen = false,
-    bool seeking = false,
+    this._seeking = false,
     this.position = Duration.zero,
     this.ready = true,
+    this.live = false,
+    this.knownDuration = true,
     super.duration = const Duration(seconds: 10),
-  }) : _playing = playing,
-       _seeking = seeking,
-       super(
+  }) : super(
          isLive: false,
          size: const Size(640, 360),
          callbacks: const VideoPlayerCallbacks(),
@@ -97,6 +97,12 @@ class _Controller extends WebmVideoWebViewController {
   @override
   bool get isReady => ready;
   final bool ready;
+  final bool live;
+  final bool knownDuration;
+  @override
+  bool get isLive => live;
+  @override
+  bool get hasKnownDuration => knownDuration;
   @override
   bool get hasStarted => true;
   @override
@@ -330,6 +336,42 @@ void main() {
       item('360p', selected: false),
     );
     handle.dispose();
+  });
+
+  testWidgets('the arrow keys do not seek a video of unknown duration', (
+    tester,
+  ) async {
+    final controller = _Controller(
+      duration: Duration.zero,
+      knownDuration: false,
+      position: const Duration(seconds: 30),
+    );
+    await tester.pumpWidget(_overlay(controller));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+
+    expect(controller.seeks, isEmpty);
+  });
+
+  testWidgets('the arrow keys do not seek a live stream', (tester) async {
+    final controller = _Controller(
+      live: true,
+      knownDuration: true,
+      position: const Duration(seconds: 30),
+    );
+    await tester.pumpWidget(_overlay(controller));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+
+    expect(controller.seeks, isEmpty);
   });
 
   testWidgets('the seek loader says Loading video', (tester) async {
@@ -903,6 +945,36 @@ void main() {
       await playFor4s(tester, reader: false);
 
       expect(find.semantics.byLabel('Pause video'), findsNothing);
+      expect(find.semantics.byLabel('Video progress'), findsNothing);
+      handle.dispose();
+    });
+  });
+
+  group('controls while paused', () {
+    testWidgets('the bar stays with the screen reader on', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _overlay(
+          _Controller(),
+          configuration: _config(alwaysShowBar: false),
+          screenReader: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.semantics.byLabel('Video progress'), findsOne);
+      handle.dispose();
+    });
+
+    testWidgets('without the screen reader the bar hides in pause', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _overlay(_Controller(), configuration: _config(alwaysShowBar: false)),
+      );
+      await tester.pumpAndSettle();
+
       expect(find.semantics.byLabel('Video progress'), findsNothing);
       handle.dispose();
     });

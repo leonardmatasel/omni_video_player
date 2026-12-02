@@ -75,6 +75,11 @@
     player.addEventListener('error', function() {
         window.flutter_inappwebview.callHandler('PlayerError', player.error ? player.error.message : 'Unknown error');
     });
+    // Con un <source>, un URL rotto o un formato non supportato fa error sul <source>, non sul <video>
+    var source = player.querySelector('source');
+    source.addEventListener('error', function() {
+        window.flutter_inappwebview.callHandler('PlayerError', 'Source failed to load');
+    });
 
     player.addEventListener('seeked', function() {
         window.flutter_inappwebview.callHandler('Seeked');
@@ -82,12 +87,22 @@
 
     // --- Control Functions called by Flutter ---
 
-    function play() { player.play(); }
+    // play() rifiutato: AbortError è una pausa arrivata prima, non un errore
+    function play() {
+        var p = player.play();
+        if (p) p.catch(function(e) {
+            if (e.name === 'NotSupportedError') {
+                window.flutter_inappwebview.callHandler('PlayerError', e.message);
+            } else if (e.name !== 'AbortError') {
+                console.log('play() rejected: ' + e.name);
+            }
+        });
+    }
     function pause() { player.pause(); }
     function seekTo(seconds) { player.currentTime = seconds; }
     // Restart from the beginning by reloading the element (no seek), so replay
     // works where seeking is unsupported (WebM on iOS). load() resets to 0.
-    function restart() { try { player.load(); player.play(); } catch (e) {} }
+    function restart() { try { player.load(); } catch (e) {} }
     function setVolume(vol) { player.volume = vol; } // 0.0 to 1.0
     function setPlaybackRate(rate) { player.playbackRate = rate; }
     function mute() { player.muted = true; }

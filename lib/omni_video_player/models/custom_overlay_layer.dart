@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Represents a custom overlay layer that can be inserted
 /// into the video player controls stack at a specific level.
