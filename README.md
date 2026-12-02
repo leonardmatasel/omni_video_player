@@ -260,6 +260,10 @@ Two cases fall back to the muxed 360p stream, as on Android:
 
 Flutter web builds its accessibility tree only on request: a screen reader user turns it on with Flutter's hidden "Enable accessibility" button. Calling `SemanticsBinding.instance.ensureSemantics()` in your app forces it on for everyone, and then the player's controls never auto-hide, since it treats every user as a screen reader user.
 
+### Why is a WebM silent on iOS?
+
+On iOS a WebM plays in WebKit, which decodes Opus audio but not Vorbis: a WebM with Vorbis audio plays without sound. For iOS, encode WebM as VP8 video with Opus audio (measured on the iOS 26.5 simulator, which doesn't decode VP9 either). The example's WebM samples are VP8 + Opus.
+
 ### Why can't I seek WebM videos on iOS?
 
 WebM has no native iOS support, so it plays through a WebView. WebKit, however, cannot seek a WebM stream without freezing the decoder (the frame stalls and can't recover). To avoid a broken state, **seeking is disabled for WebM on iOS**: the seek bar and skip gestures are turned off, while play/pause and duration work normally. WebM seeking works on Android (native playback).

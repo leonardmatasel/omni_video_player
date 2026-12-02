@@ -88,7 +88,9 @@ final List<SourceSample> sourceSamples = [
     'webm 2.35:1 (640x272)',
     SourceKind.network,
     () => VideoSourceConfiguration.network(
-      videoUrl: Uri.parse('https://media.w3.org/2010/05/sintel/trailer.webm'),
+      videoUrl: Uri.parse(
+        'https://github.com/leonardmatasel/omni_video_player/releases/download/media/sintel-trailer.webm',
+      ),
     ),
   ),
   SourceSample(
@@ -97,7 +99,7 @@ final List<SourceSample> sourceSamples = [
     SourceKind.network,
     () => VideoSourceConfiguration.network(
       videoUrl: Uri.parse(
-        'https://wiki.yoctoproject.org/wiki/images/a/a6/Big-buck-bunny_trailer.webm',
+        'https://github.com/leonardmatasel/omni_video_player/releases/download/media/big-buck-bunny-trailer.webm',
       ),
     ),
   ),
