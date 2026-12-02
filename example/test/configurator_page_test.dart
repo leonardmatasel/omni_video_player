@@ -114,6 +114,85 @@ void main() {
     );
   });
 
+  group('switches', () {
+    final seekBar = find.widgetWithText(SwitchListTile, 'Seek bar');
+
+    Future<void> tapText(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> turnOffSeekBar(WidgetTester tester) async {
+      await tapText(tester, 'Controls');
+      await tester.tap(seekBar);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a switch waits for Apply, then reaches the player', (
+      tester,
+    ) async {
+      await openPage(tester);
+      await turnOffSeekBar(tester);
+
+      expect(
+        find.text('1 change to apply: the video restarts'),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(seekBar).value, isFalse);
+
+      await tapText(tester, 'Apply');
+      expect(
+        fake.configurations.last.playerUIVisibilityOptions.showSeekBar,
+        isFalse,
+      );
+    });
+
+    testWidgets('Default: Yes takes the switch back', (tester) async {
+      await openPage(tester);
+      await turnOffSeekBar(tester);
+      await tapText(tester, 'Default: Yes');
+
+      expect(find.text('Apply'), findsNothing);
+      expect(find.text('Default: Yes'), findsNothing);
+      expect(tester.widget<SwitchListTile>(seekBar).value, isTrue);
+    });
+
+    testWidgets('a closed group counts its changes', (tester) async {
+      await openPage(tester);
+      expect(find.text('1 changed'), findsNothing);
+
+      await turnOffSeekBar(tester);
+      await tapText(tester, 'Controls');
+
+      expect(find.text('1 changed'), findsOneWidget);
+    });
+
+    testWidgets('switch and Default have a name for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openPage(tester);
+      await turnOffSeekBar(tester);
+
+      expect(
+        tester.getSemantics(seekBar),
+        isSemantics(
+          label:
+              'Seek bar\nThe bar that shows how far the video has played.'
+              '\nshowSeekBar',
+          hasToggledState: true,
+          isToggled: false,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Default: Yes')),
+        isSemantics(label: 'Default: Yes', isButton: true),
+      );
+      semantics.dispose();
+    });
+  });
+
   // Playlist goes through the same route, but its real player needs a WebView.
   testWidgets('Overlay opens in its own page with back', (tester) async {
     await openPage(tester);

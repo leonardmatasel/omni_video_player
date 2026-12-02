@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:example/choices.dart';
 import 'package:example/choices_store.dart';
+import 'package:example/parameters.dart';
 import 'package:example/sources.dart';
 import 'package:example/strings/strings_en.dart';
 import 'package:example/tabs/overlay_video.dart';
@@ -56,6 +57,82 @@ class _ConfiguratorPageState extends State<ConfiguratorPage> {
       _generation++;
     });
     unawaited(widget.store.saveChoices(_applied));
+  }
+
+  void _choose(String key, Object? value) =>
+      setState(() => _pending = _pending.withValue(key, value));
+
+  ExpansionPanelRadio _groupPanel(BuildContext context, ParameterGroup group) {
+    final members = parameters.where((p) => p.group == group);
+    final changed = members.where((p) => _pending[p.key] != null).length;
+    return ExpansionPanelRadio(
+      value: group,
+      canTapOnHeader: true,
+      headerBuilder: (context, isExpanded) => ListTile(
+        title: Text(_strings.groupName(group)),
+        trailing: !isExpanded && changed > 0
+            ? Text(_strings.changedCount(changed))
+            : null,
+      ),
+      body: Column(
+        children: [
+          for (final parameter in members)
+            switch (parameter) {
+              BoolParameter() => _switchRow(context, parameter),
+            },
+        ],
+      ),
+    );
+  }
+
+  Widget _switchRow(BuildContext context, BoolParameter parameter) {
+    final text = _strings.parameterTexts[parameter.key]!;
+    final chosen = _pending[parameter.key] as bool?;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          value: chosen ?? parameter.defaultValue,
+          onChanged: (value) => _choose(parameter.key, value),
+          title: Row(
+            children: [
+              if (chosen != null) ...[
+                // The «Default» button below says it to screen readers.
+                Icon(Icons.circle, size: 8, color: theme.colorScheme.primary),
+                const SizedBox(width: 6),
+              ],
+              Flexible(child: Text(text.name)),
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(text.help),
+              Text(
+                parameter.key,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontFamily: 'monospace',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (chosen != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: TextButton.icon(
+              onPressed: () => _choose(parameter.key, null),
+              icon: const Icon(Icons.undo),
+              label: Text(
+                _strings.defaultIs(
+                  parameter.defaultValue ? _strings.yes : _strings.no,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _openPage(String title, Widget body) => Navigator.of(context).push(
@@ -129,9 +206,14 @@ class _ConfiguratorPageState extends State<ConfiguratorPage> {
                         child: Text(sample.label),
                       ),
                   ],
-                  onChanged: (id) => setState(
-                    () => _pending = _pending.withValue('source', id),
-                  ),
+                  onChanged: (id) => _choose('source', id),
+                ),
+                const SizedBox(height: 16),
+                ExpansionPanelList.radio(
+                  children: [
+                    for (final group in ParameterGroup.values)
+                      _groupPanel(context, group),
+                  ],
                 ),
               ],
             ),
