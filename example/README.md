@@ -1,16 +1,25 @@
-# example
+# omni_video_player example
 
-A new Flutter project.
+A configurator for the player. It starts from the package defaults and shows every
+parameter in groups, each with a sentence on what it does, its name in the code and the
+chosen value:
 
-## Getting Started
+- pick the video from a catalog of sources: YouTube, Vimeo, network links, HLS, a YouTube
+  live stream, or a file on the phone;
+- changes wait for **Apply**, then the player is rebuilt and the video restarts; applied
+  choices are saved and come back on the next launch;
+- a parameter that does not apply to the chosen source or to this platform is turned off,
+  with the reason;
+- **Reset to defaults** brings everything back, with an undo;
+- **Dart code** shows the configuration as code and copies it to the clipboard;
+- the app speaks English, Italian, French, Arabic (right to left) and Hindi, player texts
+  included.
 
-This project is a starting point for a Flutter application.
+Playlist and overlay are two separate examples, opened from the configurator.
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter run
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Arabic, Hindi and French texts are machine-translated: corrections are welcome.

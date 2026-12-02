@@ -2,19 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/utils/animated_fade_visibility.dart';
 
-/// A bottom-positioned control bar with a vertical gradient background
-/// that smoothly appears and disappears based on visibility.
-///
-/// This widget is designed to overlay content near the bottom of the screen,
-/// providing a dark gradient fade that helps controls stand out against
-/// the video or other background content.
-///
-/// The gradient fades from semi-transparent black at the bottom
-/// to fully transparent at the top, enhancing readability without
-/// obscuring the content behind.
-///
-/// The [padding] parameter allows customizing the internal spacing
-/// around the [child] controls.
+/// Bottom control bar on a vertical gradient (semi-transparent black fading to clear),
+/// so controls stay readable over the video. Fades with visibility; [padding] sets inner spacing.
 class GradientBottomControlBar extends StatelessWidget {
   /// Whether the control bar is visible.
   final bool isVisible;

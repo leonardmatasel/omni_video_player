@@ -99,13 +99,40 @@ void main() {
       expect(controller.volume, 0.7);
     });
 
-    test('senza sincronizzazione mute non prende il volume condiviso', () async {
+    test(
+      'senza sincronizzazione mute non prende il volume condiviso',
+      () async {
+        final controller = await readyWith(
+          VideoSourceConfiguration.network(
+            videoUrl: Uri.parse('https://example.com/v.webm'),
+          ).copyWith(synchronizeMuteAcrossPlayers: false),
+        );
+
+        expect(controller.volume, 1.0);
+      },
+    );
+
+    test('autoMuteOnStart parte muto e unMute torna a initialVolume', () async {
       final controller = await readyWith(
         VideoSourceConfiguration.network(
           videoUrl: Uri.parse('https://example.com/v.webm'),
-        ).copyWith(synchronizeMuteAcrossPlayers: false),
+        ).copyWith(autoMuteOnStart: true, initialVolume: 0.6),
       );
 
+      expect(controller.isMuted, isTrue);
+      controller.unMute();
+      expect(controller.volume, 0.6);
+    });
+
+    test('autoMuteOnStart senza initialVolume: unMute torna a 1.0', () async {
+      final controller = await readyWith(
+        VideoSourceConfiguration.network(
+          videoUrl: Uri.parse('https://example.com/v.webm'),
+        ).copyWith(autoMuteOnStart: true, synchronizeMuteAcrossPlayers: false),
+      );
+
+      expect(controller.isMuted, isTrue);
+      controller.unMute();
       expect(controller.volume, 1.0);
     });
   });
@@ -147,13 +174,40 @@ void main() {
       expect(controller.volume, 0.7);
     });
 
-    test('senza sincronizzazione mute non prende il volume condiviso', () async {
+    test(
+      'senza sincronizzazione mute non prende il volume condiviso',
+      () async {
+        final controller = await readyWith(
+          VideoSourceConfiguration.youtube(
+            videoUrl: Uri.parse('https://www.youtube.com/watch?v=Cp4RRAEgpeU'),
+          ).copyWith(synchronizeMuteAcrossPlayers: false),
+        );
+
+        expect(controller.volume, 1.0);
+      },
+    );
+
+    test('autoMuteOnStart parte muto e unMute torna a initialVolume', () async {
       final controller = await readyWith(
         VideoSourceConfiguration.youtube(
           videoUrl: Uri.parse('https://www.youtube.com/watch?v=Cp4RRAEgpeU'),
-        ).copyWith(synchronizeMuteAcrossPlayers: false),
+        ).copyWith(autoMuteOnStart: true, initialVolume: 0.6),
       );
 
+      expect(controller.isMuted, isTrue);
+      controller.unMute();
+      expect(controller.volume, 0.6);
+    });
+
+    test('autoMuteOnStart senza initialVolume: unMute torna a 1.0', () async {
+      final controller = await readyWith(
+        VideoSourceConfiguration.youtube(
+          videoUrl: Uri.parse('https://www.youtube.com/watch?v=Cp4RRAEgpeU'),
+        ).copyWith(autoMuteOnStart: true, synchronizeMuteAcrossPlayers: false),
+      );
+
+      expect(controller.isMuted, isTrue);
+      controller.unMute();
       expect(controller.volume, 1.0);
     });
   });

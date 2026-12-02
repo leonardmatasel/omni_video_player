@@ -28,7 +28,7 @@ class WebmVideoWebViewEventHandler {
     // Parsa la durata se arriva dal JS. Per i WebM a loadedmetadata è spesso
     // 0/Infinity/NaN (la durata reale arriva dopo, via PlaybackProgress):
     // non sovrascrivere con un valore non valido, o seek bar/replay impazziscono.
-    if (data != null && data is Map<String, dynamic>) {
+    if (data != null && data is Map) {
       final durationSec = data['duration'];
       if (durationSec is num && durationSec.isFinite && durationSec > 0) {
         controller.duration = Duration(
@@ -63,26 +63,20 @@ class WebmVideoWebViewEventHandler {
       );
     }
 
-    // Volume
-    if (sourceConfig.autoMuteOnStart) {
-      controller.mute();
-    } else {
-      // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
-      controller.volume =
-          sourceConfig.hasExplicitVolume ||
-              !sourceConfig.synchronizeMuteAcrossPlayers
-          ? sourceConfig.initialVolume
-          : GlobalPlaybackController().currentVolume;
-    }
+    // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
+    // Si imposta anche col muto, perche' unMute() torni a quel livello.
+    controller.volume =
+        sourceConfig.hasExplicitVolume ||
+            !sourceConfig.synchronizeMuteAcrossPlayers
+        ? sourceConfig.initialVolume
+        : GlobalPlaybackController().currentVolume;
+    if (sourceConfig.autoMuteOnStart) controller.mute();
 
     // Speed
     controller.setPlaybackSpeed(sourceConfig.initialPlaybackSpeed);
 
-    // Autoplay
-    // Nota: Su Web/Mobile browser autoplay con audio spesso è bloccato.
-    // Il video deve essere mutato o richiedere gesto utente.
-    // InAppWebView "mediaPlaybackRequiresUserGesture: false" aiuta molto qui.
-    // Fuori schermo parte alla visibilita, come nella vista.
+    // Autoplay: su web/mobile l'autoplay con audio spesso è bloccato. Con
+    // `mediaPlaybackRequiresUserGesture: false` aiuta; fuori schermo parte alla visibilità.
     if (sourceConfig.autoPlay &&
         (controller.isFullyVisible || controller.hasStarted)) {
       controller.play();
@@ -145,7 +139,7 @@ class WebmVideoWebViewEventHandler {
   }
 
   void handlePlaybackProgress(Object? data) {
-    if (data == null || data is! Map<String, dynamic>) return;
+    if (data == null || data is! Map) return;
 
     // Durata prima della posizione: il setter della posizione scarta i valori
     // oltre la durata, e finche' c'e' il segnaposto perderebbe il primo tick.

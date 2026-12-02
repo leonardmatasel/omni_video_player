@@ -167,9 +167,7 @@ class GlobalPlaybackController extends ChangeNotifier {
   /// few, shared with the camera and with every other app, and a wall of muted
   /// loops exhausts them. There one player plays at a time, muted or not.
   ///
-  /// The volume is deliberately untouched here. Forcing an unmute on this path
-  /// made a player created with `initialVolume: 0` audible; keeping the volume
-  /// is [GlobalVolumeSynchronizer]'s job.
+  /// The volume is left alone: [GlobalVolumeSynchronizer] owns it.
   Future<void> requestPlay(OmniPlaybackController controller) async {
     await _lock.synchronized(() async {
       _moveToLastStarted(controller);
@@ -230,20 +228,11 @@ class GlobalPlaybackController extends ChangeNotifier {
     });
   }
 
-  /// Memoised so [_syncWakelock] only touches the platform channel on a real
-  /// transition — every registered controller notifies on each position
-  /// update, and without this the wakelock listener would hammer the channel
-  /// on every frame instead of once per play/pause/mute/fullscreen change.
+  /// Last wakelock state sent to the platform, so only real transitions reach it.
   bool _wakelockHeld = false;
 
-  /// Keeps the wakelock on while some player deserves to hold the screen awake.
-  ///
-  /// Audible players do, and so do fullscreen ones — muting a video you are
-  /// watching full screen should not let the display go to sleep. A wall of
-  /// decorative muted loops does not.
-  ///
-  /// Best-effort: a platform that refuses the wakelock must not take playback
-  /// down with it.
+  /// Keeps the wakelock on while an audible or fullscreen player is playing.
+  /// Best-effort: a platform that refuses it must not break playback.
   Future<void> _syncWakelock() async {
     final shouldHold = _allControllers.any(
       (c) => !c.isDisposed && c.isPlaying && (!c.isMuted || c.isFullScreen),

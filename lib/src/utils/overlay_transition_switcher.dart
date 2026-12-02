@@ -1,26 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
-/// A widget that smoothly transitions between child widgets using a fade overlay effect.
-///
-/// Unlike a standard [AnimatedSwitcher], this version layers the new child
-/// *on top* of the old one, fading out the previous widget while the new one
-/// appears immediately. This creates a "fade-over" effect instead of a crossfade.
-///
-/// It is particularly useful for:
-/// - Overlay UI transitions (e.g., player controls, tooltips)
-/// - Replacing widgets where the new content should appear instantly
-///   while the old content disappears smoothly
-///
-/// Example:
-/// ```dart
-/// FadeOverlaySwitcher(
-///   duration: Duration(milliseconds: 400),
-///   child: isPlaying
-///       ? Icon(Icons.pause, key: ValueKey('pause'), color: Colors.white)
-///       : Icon(Icons.play_arrow, key: ValueKey('play'), color: Colors.white),
-/// )
-/// ```
+/// Like [AnimatedSwitcher], but the new child fades in on top of the old one,
+/// which stays opaque and then disappears at once: a fade-over, not a crossfade.
 class OverlayTransitionSwitcher extends StatelessWidget {
   /// The widget below this widget in the tree.
   final Widget child;
@@ -31,8 +13,7 @@ class OverlayTransitionSwitcher extends StatelessWidget {
   /// How to size the stack that holds the children.
   final StackFit fit;
 
-  /// Creates a [FadeOverlaySwitcher] that animates fading over
-  /// between children with a fade-over effect.
+  /// Creates an [OverlayTransitionSwitcher] that animates a fade-over between children.
   const OverlayTransitionSwitcher({
     super.key,
     required this.child,
@@ -58,11 +39,7 @@ class OverlayTransitionSwitcher extends StatelessWidget {
   }
 }
 
-/// A curve that rounds up every value to 1 once t > 0.
-///
-/// This creates a step function effect where the animation
-/// value instantly jumps to 1, causing an immediate opacity drop
-/// instead of a gradual fade.
+/// Curve that rounds every value up to 1 once t > 0: an immediate opacity step, not a fade.
 class CeilCurve extends Curve {
   @override
   double transformInternal(double t) {

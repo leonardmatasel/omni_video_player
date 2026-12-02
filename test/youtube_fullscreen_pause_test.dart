@@ -41,7 +41,8 @@ void main() {
   late YouTubeWebViewEventHandler handler;
 
   setUp(() {
-    controller = _Controller();
+    // La durata del costruttore non conta come nota: senza, handleStateChange la chiede a YouTube.
+    controller = _Controller()..duration = const Duration(minutes: 3);
     handler = YouTubeWebViewEventHandler(
       controller,
       _config(),

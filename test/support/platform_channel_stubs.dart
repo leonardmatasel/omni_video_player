@@ -1,12 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Neutralizes the platform channels that `GlobalPlaybackController` touches on
-/// construction.
-///
-/// Without this its `_initVolumeListener` calls `getVolume` on a channel with no
-/// handler, the cast of the `null` reply throws inside an unawaited future, and
-/// the test fails for a reason unrelated to what it is checking.
+/// Neutralizes the platform channels `GlobalPlaybackController` touches on construction.
+/// Without it, the null reply to `getVolume` throws in an unawaited future.
 void stubVolumeControllerChannel({double volume = 0.5}) {
   TestWidgetsFlutterBinding.ensureInitialized();
 

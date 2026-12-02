@@ -1,15 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-/// A widget that mimics the status bar height and applies a customizable
-/// system UI overlay style, intended for use in layouts without an AppBar.
-///
-/// This widget is especially useful in fullscreen mode to properly account
-/// for the status bar height and apply appropriate color and icon styling,
-/// preventing layout issues when no native AppBar is present.
-///
-/// It implements [PreferredSizeWidget] so it can be used in places expecting
-/// an AppBar or similar widget.
+/// Mimics the status bar height and applies a system UI overlay style, for layouts
+/// without an AppBar (notably fullscreen). Implements [PreferredSizeWidget].
 class TransparentStatusBar extends StatelessWidget
     implements PreferredSizeWidget {
   /// The [MediaQueryData] from which the top padding (status bar height) is derived.

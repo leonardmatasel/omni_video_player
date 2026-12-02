@@ -8,16 +8,12 @@ import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart';
 
-import '../controllers/audio_playback_controller.dart';
 import '../controllers/video_playback_controller.dart';
 
-/// A controller that manages synchronized video and optional audio playback.
-///
-/// Supports features like global player coordination, mute handling,
-/// fullscreen transitions, and real-time state updates.
+/// Controller for native video playback: global player coordination, mute handling,
+/// fullscreen transitions and real-time state updates.
 class GenericPlaybackController extends OmniPlaybackController {
   late VideoPlaybackController videoController;
-  late AudioPlaybackController? audioController;
 
   final VideoPlayerCallbacks callbacks;
   final GlobalKey<OmniVideoPlayerInitializerState> globalKeyPlayer;
@@ -54,15 +50,17 @@ class GenericPlaybackController extends OmniPlaybackController {
   bool _isFullyVisible = false;
 
   bool _isSeeking = false;
+  // Posizione d'arrivo del seek, letta prima di play(): onSeekEnd la usa.
+  Duration? _seekArrival;
   bool _isFullScreen = false;
   bool _hasStarted = false;
   bool _isDisposed = false;
 
   /// Monotonic token so a newer [seekTo] supersedes an older in-flight one
-  /// instead of their async steps interleaving into incoherent state. (B1)
+  /// instead of their async steps interleaving into incoherent state.
   int _seekGeneration = 0;
 
-  /// Guards against re-entrant [switchQuality] while a swap is in flight. (B3)
+  /// Guards against re-entrant [switchQuality] while a swap is in flight.
   bool _swappingController = false;
   final GlobalPlaybackController? _globalController;
   double _previousVolume = 1.0;
@@ -75,104 +73,12 @@ class GenericPlaybackController extends OmniPlaybackController {
 
   Timer? _progressTimer;
 
-  // --- Sync Variables ---
-  Duration _lastVideoPosition = Duration.zero;
-  int _videoStuckCounter = 0;
-
-  // ---------------------------------------------------------------------------
-  // SYNC ENGINE (CORE LOGIC)
-  // ---------------------------------------------------------------------------
-
-  void _performSyncCheck() {
-    if (audioController == null || isSeeking) {
-      _videoStuckCounter = 0;
-      return;
-    }
-
-    final currentVideoPos = videoController.value.position;
-    final currentAudioPos = audioController!.value.position;
-    final bool isVideoPlaying = videoController.value.isPlaying;
-    final bool isAudioPlaying = audioController!.value.isPlaying;
-    final bool isAudioBuffering = audioController!.value.isBuffering;
-
-    // Otteniamo la velocità attuale
-    final double currentSpeed = videoController.value.playbackSpeed;
-
-    // --- FIX 1: Safety Check Video Fermo ---
-    if (!isVideoPlaying) {
-      if (isAudioPlaying) {
-        audioController!.pause();
-      }
-      _videoStuckCounter = 0;
-      return;
-    }
-
-    // --- 1. AUDIO BUFFERING GUARD ---
-    if (isAudioBuffering) {
-      videoController.pause();
-      return;
-    }
-
-    // --- 2. SAFETY NET (Kickstart) ---
-    if (!videoController.isActuallyBuffering &&
-        !isAudioPlaying &&
-        !isAudioBuffering &&
-        !isFinished) {
-      if (currentAudioPos < (duration - const Duration(milliseconds: 500))) {
-        audioController!.play();
-      }
-    }
-
-    // --- 3. RILEVAMENTO STALLO VIDEO (FIXED per 2x) ---
-    if (!videoController.isActuallyBuffering &&
-        currentVideoPos == _lastVideoPosition) {
-      _videoStuckCounter++;
-
-      // FIX: A velocità alta (2x), il video può saltare frame o aggiornare la posizione
-      // meno frequentemente. Aumentiamo la soglia di tolleranza.
-      // 1x -> soglia 2 tick (400ms)
-      // 2x -> soglia 4 tick (800ms)
-      int stuckThreshold = (2 * currentSpeed).ceil();
-
-      if (_videoStuckCounter > stuckThreshold && isAudioPlaying) {
-        audioController!.pause();
-      }
-    } else {
-      _videoStuckCounter = 0;
-      _lastVideoPosition = currentVideoPos;
-    }
-
-    // --- 4. CONTROLLO DERIVA (Drift) (FIXED per 2x) ---
-    if (isAudioPlaying) {
-      final int diff =
-          currentAudioPos.inMilliseconds - currentVideoPos.inMilliseconds;
-
-      // FIX: Calcoliamo una tolleranza dinamica.
-      // A 2x, la posizione video riportata da Flutter è spesso in ritardo di
-      // diverse centinaia di ms rispetto al render reale.
-      // Base: 250ms. Se speed è 2.0 -> tolleranza diventa 500ms.
-      final int maxAllowedDrift = (250 * currentSpeed).toInt();
-
-      // Audio troppo avanti -> Pausa
-      if (diff > maxAllowedDrift) {
-        // print("SYNC: Drift detected ($diff ms > $maxAllowedDrift ms) -> Pausing Audio");
-        audioController!.pause();
-      }
-      // Audio troppo indietro (< -500ms) -> Seek
-      // Aumentiamo leggermente anche questo margine per evitare seek continui
-      else if (diff < (-500 * currentSpeed)) {
-        audioController!.seekTo(currentVideoPos);
-      }
-    }
-  }
-
   void _startProgressTimer() {
     _progressTimer?.cancel();
     _progressTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
-      // Eseguiamo il check se il VIDEO è in play, oppure se stavamo aspettando buffering
+      // Aggiorna la posizione mostrata mentre il video va, o aspetta il buffer.
       if ((videoController.value.isPlaying || _wasPlayingBeforeSeek) &&
           !isSeeking) {
-        _performSyncCheck();
         notifyListeners();
       }
     });
@@ -189,7 +95,6 @@ class GenericPlaybackController extends OmniPlaybackController {
 
   GenericPlaybackController._(
     this.videoController,
-    this.audioController,
     this.videoUrl,
     this.videoDataSource,
     this.file,
@@ -220,14 +125,12 @@ class GenericPlaybackController extends OmniPlaybackController {
     }
     _globalController?.registerController(this);
     videoController.addListener(_onControllerUpdate);
-    audioController?.addListener(_onControllerUpdate);
   }
 
   static Future<GenericPlaybackController> create({
     required Uri? videoUrl,
     required String? dataSource,
     required File? file,
-    Uri? audioUrl,
     bool isLive = false,
     GlobalPlaybackController? globalController,
     initialPosition = Duration.zero,
@@ -244,9 +147,12 @@ class GenericPlaybackController extends OmniPlaybackController {
   }) async {
     final videoController =
         (type == VideoSourceType.asset && dataSource != null)
-        ? VideoPlaybackController.asset(dataSource)
+        ? VideoPlaybackController.asset(
+            dataSource,
+            mixWithOthers: mixWithOthers,
+          )
         : (type == VideoSourceType.file && file != null)
-        ? VideoPlaybackController.file(file)
+        ? VideoPlaybackController.file(file, mixWithOthers: mixWithOthers)
         : VideoPlaybackController.uri(
             videoUrl!,
             isLive: isLive,
@@ -263,19 +169,8 @@ class GenericPlaybackController extends OmniPlaybackController {
       },
     );
 
-    AudioPlaybackController? audioController;
-    if (audioUrl != null) {
-      audioController = AudioPlaybackController.uri(
-        audioUrl,
-        isLive: isLive,
-        mixWithOthers: true,
-      );
-      await audioController.initialize();
-    }
-
     return GenericPlaybackController._(
       videoController,
-      audioController,
       videoUrl,
       dataSource,
       file,
@@ -306,16 +201,14 @@ class GenericPlaybackController extends OmniPlaybackController {
     final newUrl = qualityUrls![newQuality];
     if (newUrl == null) return;
 
-    // Guard against a re-entrant switch racing on [videoController]. (B3)
+    // Guard against a re-entrant switch racing on [videoController].
     if (_swappingController) return;
     _swappingController = true;
     try {
       final wasPlaying = isPlaying;
       final currentPos = currentPosition;
-      // Preserve the CURRENT volume/mute across the swap. Using _previousVolume
-      // (the unmute-restore value) left the new videoController's volume — and
-      // therefore isMuted / the mute button — out of sync with the actual sound
-      // (the audioController isn't swapped).
+      // The current volume, not _previousVolume (the unmute-restore value):
+      // the new player must keep isMuted and the mute button as they are.
       final currentVolume = videoController.value.volume;
 
       await pause(useGlobalController: false);
@@ -339,9 +232,7 @@ class GenericPlaybackController extends OmniPlaybackController {
   }
 
   /// Replaces the native player with a fresh one on the same [url], at zero.
-  ///
-  /// False if disposed meanwhile or if the new player fails or times out on
-  /// initialize; the old one stays. The caller holds [_swappingController].
+  /// Returns false if disposed meanwhile or the new player fails to initialize; the old one stays.
   Future<bool> _swapVideoController(Uri url, {required double volume}) async {
     final newController = VideoPlaybackController.uri(
       url,
@@ -365,7 +256,7 @@ class GenericPlaybackController extends OmniPlaybackController {
 
     // Swap atomically: detach old, point [videoController] at the new one,
     // then attach — so [_onControllerUpdate] never reads a half-swapped or
-    // already-disposed controller. (B3)
+    // already-disposed controller.
     final old = videoController;
     final speed = old.value.playbackSpeed;
     old.removeListener(_onControllerUpdate);
@@ -375,17 +266,15 @@ class GenericPlaybackController extends OmniPlaybackController {
     sharedPlayerNotifier.value = VideoPlayer(key: GlobalKey(), newController);
 
     videoController.setVolume(volume);
-    // A fresh player starts at 1.0; the separate audio keeps the chosen speed.
+    // A fresh player starts at 1.0.
     if (speed != 1.0) await newController.setPlaybackSpeed(speed);
     await old.dispose();
 
     return true;
   }
 
-  /// Whether a replay rebuilds the player instead of seeking back to zero.
-  ///
-  /// On Android the flush behind a seek can take tens of seconds on a heavy
-  /// stream (4K HDR HEVC); a fresh player starts over with no flush at all.
+  /// Whether a replay rebuilds the player instead of seeking to zero.
+  /// On Android a seek flush can take tens of seconds on heavy streams; a fresh player skips it.
   static bool get _replayRebuildsPlayer =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -396,21 +285,6 @@ class GenericPlaybackController extends OmniPlaybackController {
 
     final effectiveDuration = _knownDuration ?? videoController.value.duration;
     if (duration != effectiveDuration) duration = effectiveDuration;
-
-    // Gestione Macro-Buffering (Video)
-    if (audioController != null && _hasStarted && !isSeeking) {
-      final bool videoBuffering = videoController.isActuallyBuffering;
-
-      if (videoBuffering && audioController!.value.isPlaying) {
-        audioController!.pause();
-      }
-
-      // Controllo inverso: se AUDIO sta bufferizzando, metti in pausa VIDEO
-      if (audioController!.value.isBuffering &&
-          videoController.value.isPlaying) {
-        videoController.pause();
-      }
-    }
 
     if (_isNotifyPending) return;
     _isNotifyPending = true;
@@ -436,13 +310,13 @@ class GenericPlaybackController extends OmniPlaybackController {
     required bool askApp,
   }) async {
     // Latest-wins: a newer seekTo supersedes this one so their async steps
-    // can't interleave into an incoherent pause/resume. (B1)
+    // can't interleave into an incoherent pause/resume.
     final int seekGen = ++_seekGeneration;
     bool superseded() => _isDisposed || seekGen != _seekGeneration;
+    _seekArrival = null;
 
-    // Clamp instead of bailing out: an early `return` here left [isSeeking]
-    // stuck at true forever (controls frozen, no resume) whenever the target
-    // landed past the end — e.g. dragging to the very end, or a recovery seek.
+    // Clamp, not return: a target past the end must still clear [isSeeking],
+    // or the controls stay frozen.
     if (duration > Duration.zero && position > duration) {
       position = duration;
     }
@@ -458,50 +332,33 @@ class GenericPlaybackController extends OmniPlaybackController {
       wasPlayingBeforeSeek = isPlaying;
     }
     isSeeking = true;
-    _videoStuckCounter = 0;
-    _lastVideoPosition = Duration.zero;
 
     if (position.inMicroseconds != 0 && !skipHasPlaybackStarted) {
       _hasStarted = true;
     }
 
-    // 1. STOP TOTALE
-    await Future.wait([
-      videoController.pause(),
-      if (audioController != null) audioController!.pause(),
-    ]);
+    // 1. STOP
+    await videoController.pause();
     if (superseded()) return;
 
-    // 2. SEEK VIDEO
+    // 2. SEEK
     await videoController.seekTo(position);
     if (superseded()) return;
 
-    // 3. Wait for the seek to actually land (condition, not a fixed delay), so
-    //    audio aligns to the real landed position. (A1)
+    // 3. Wait for the seek to land (a condition, not a fixed delay).
     await _waitUntil(
       () =>
           (videoController.value.position - position).abs() <=
               const Duration(milliseconds: 400) &&
-          !videoController.isActuallyBuffering,
+          !videoController.value.isBuffering,
       timeout: const Duration(milliseconds: 500),
       step: const Duration(milliseconds: 20),
     );
     if (superseded()) return;
-    final Duration actualVideoPosition = videoController.value.position;
-    _lastVideoPosition = actualVideoPosition;
 
-    // 4. SEEK AUDIO to the real landed position (the resume path waits for the
-    //    audio buffer, so no fixed delay is needed here).
-    if (audioController != null) {
-      await audioController!.seekTo(actualVideoPosition);
-      if (superseded()) return;
-    }
-
-    callbacks.onSeekEnd?.call(actualVideoPosition);
-
-    // 5. RESUME through play() so it honors the single-active-player rule via
-    //    the global controller instead of racing it. (B2)
-    if (superseded()) return;
+    // 4. RESUME through play() so it honors the single-active-player rule via
+    //    the global controller instead of racing it.
+    _seekArrival = videoController.value.position;
     if (wasPlayingBeforeSeek && !isFinished) {
       await play();
     } else {
@@ -510,51 +367,20 @@ class GenericPlaybackController extends OmniPlaybackController {
     }
   }
 
-  /// Metodo che attende il buffering di ENTRAMBI prima di avviare
-  Future<void> _resumeSynchronized() async {
-    // 1. Attesa Video Buffering
-    if (videoController.isActuallyBuffering) {
+  /// Waits for the video buffer, then starts playback.
+  Future<void> _resume() async {
+    if (videoController.value.isBuffering) {
       await _waitForBuffer(videoController);
     }
 
-    // 2. Attesa Audio Buffering (CRUCIALE PER SEEK LUNGHI)
-    // Se l'audio controller esiste e sta bufferizzando, dobbiamo aspettarlo
-    if (audioController != null && audioController!.value.isBuffering) {
-      await _waitForBuffer(audioController!);
-    }
-
-    // 3. Avvio Video
     await videoController.play();
-
-    // 4. Avvio Audio con Kickstart
-    if (audioController != null) {
-      await audioController!.play();
-
-      // If the audio didn't start, wait on the condition (not a fixed delay)
-      // and retry once while the video is actually playing. (A3)
-      if (!audioController!.value.isPlaying) {
-        await _waitUntil(
-          () =>
-              audioController!.value.isPlaying ||
-              !videoController.value.isPlaying,
-          timeout: const Duration(milliseconds: 400),
-          step: const Duration(milliseconds: 30),
-        );
-        if (videoController.value.isPlaying &&
-            !audioController!.value.isPlaying) {
-          await audioController!.play();
-        }
-      }
-    }
 
     isSeeking = false;
     notifyListeners();
     _startProgressTimer();
   }
 
-  /// Polls [condition] every [step] until it holds or [timeout] elapses. Used
-  /// to replace fixed `Future.delayed` waits with condition-based ones so state
-  /// transitions don't depend on a guessed duration. (A1/A3)
+  /// Polls [condition] every [step] until it holds or [timeout] elapses.
   Future<void> _waitUntil(
     bool Function() condition, {
     Duration timeout = const Duration(seconds: 10),
@@ -567,11 +393,8 @@ class GenericPlaybackController extends OmniPlaybackController {
     }
   }
 
-  /// How long a resume waits for the buffer before starting anyway.
-  ///
-  /// Deliberately short: [isSeeking] stays true for all of it, so anything
-  /// reading that flag sees a seek that has long landed. ExoPlayer buffers on
-  /// its own regardless.
+  /// How long a resume waits for the buffer before starting anyway. Kept short because
+  /// [isSeeking] stays true for all of it; ExoPlayer buffers on its own regardless.
   static const _bufferWait = Duration(seconds: 2);
 
   Future<void> _waitForBuffer(VideoPlayerController controller) => _waitUntil(
@@ -592,7 +415,7 @@ class GenericPlaybackController extends OmniPlaybackController {
       return await _globalController.requestPlay(this);
     }
 
-    await _resumeSynchronized();
+    await _resume();
   }
 
   @override
@@ -603,10 +426,7 @@ class GenericPlaybackController extends OmniPlaybackController {
     if (useGlobalController && _globalController != null) {
       return await _globalController.requestPause(controller: this);
     } else {
-      await Future.wait([
-        if (audioController != null) audioController!.pause(),
-        videoController.pause(),
-      ]);
+      await videoController.pause();
     }
     _stopProgressTimer();
   }
@@ -617,23 +437,14 @@ class GenericPlaybackController extends OmniPlaybackController {
       throw ArgumentError('Playback speed must be greater than 0');
     }
 
-    // 1. Memorizziamo se il video stava suonando prima del cambio
     final bool wasPlaying = isPlaying;
 
-    // 2. Aggiungiamo 'await' per garantire che il comando arrivi alla piattaforma
     await videoController.setPlaybackSpeed(speed);
-    if (audioController != null) {
-      await audioController!.setPlaybackSpeed(speed);
-    }
 
-    // 3. Safety Check: Se era in play, forziamo il mantenimento dello stato play
-    // (Alcune implementazioni native mettono in pausa al cambio velocità)
+    // Alcuni backend nativi mettono in pausa al cambio di velocita'.
     if (wasPlaying && !videoController.value.isPlaying) {
       await videoController.play();
     }
-
-    // NOTA: Non serve forzare l'audio qui, il Sync Engine (col fix sopra)
-    // o il play() del video lo gestiranno.
 
     notifyListeners();
   }
@@ -677,9 +488,6 @@ class GenericPlaybackController extends OmniPlaybackController {
 
           return;
         }
-        // Il play di video_player riavvolge solo a durata esatta: a zero
-        // l'audio riparte da capo.
-        await audioController?.seekTo(Duration.zero);
       } finally {
         _swappingController = false;
         isSeeking = false;
@@ -710,14 +518,12 @@ class GenericPlaybackController extends OmniPlaybackController {
     super.dispose();
 
     videoController.removeListener(_onControllerUpdate);
-    audioController?.removeListener(_onControllerUpdate);
 
     if (_globalController?.currentVideoPlaying == this) {
       _globalController?.requestPause(controller: this);
     }
 
     await videoController.dispose();
-    await audioController?.dispose();
   }
 
   // ---------------------------------------------------------------------------
@@ -736,19 +542,17 @@ class GenericPlaybackController extends OmniPlaybackController {
     }
   }
 
-  /// Returns true if both video and audio (if present) are initialized.
+  /// Returns true if the video is initialized.
   @override
-  bool get isReady =>
-      videoController.value.isInitialized &&
-      (audioController?.value.isInitialized ?? true);
+  bool get isReady => videoController.value.isInitialized;
 
-  /// Returns true if both video and audio (if present) are currently playing.
+  /// Returns true if the video is currently playing.
   @override
   bool get isPlaying => videoController.value.isPlaying;
 
   /// Returns true if the video is buffering.
   @override
-  bool get isBuffering => videoController.isActuallyBuffering;
+  bool get isBuffering => videoController.value.isBuffering;
 
   /// Returns true if an error occurred during video playback.
   @override
@@ -768,8 +572,11 @@ class GenericPlaybackController extends OmniPlaybackController {
 
   @override
   set isSeeking(bool value) {
+    final bool ended = _isSeeking && !value;
     _isSeeking = value;
-    if (!value) callbacks.onSeekEnd?.call(currentPosition);
+    final Duration? arrival = _seekArrival;
+    _seekArrival = null;
+    if (ended) callbacks.onSeekEnd?.call(arrival ?? currentPosition);
     notifyListeners();
   }
 
@@ -810,7 +617,6 @@ class GenericPlaybackController extends OmniPlaybackController {
   set volume(double value) {
     if (isDisposed) return;
     videoController.setVolume(value);
-    audioController?.setVolume(value);
   }
 
   /// Toggles mute on or off based on current state.
@@ -822,7 +628,6 @@ class GenericPlaybackController extends OmniPlaybackController {
   void mute() {
     _previousVolume = videoController.value.volume;
     videoController.setVolume(0);
-    audioController?.setVolume(0);
     _globalController?.setCurrentVolume(0, source: this);
   }
 
@@ -831,14 +636,11 @@ class GenericPlaybackController extends OmniPlaybackController {
   void unMute() {
     double tmpVolume = _previousVolume == 0 ? 1 : _previousVolume;
     videoController.setVolume(tmpVolume);
-    audioController?.setVolume(tmpVolume);
     _globalController?.setCurrentVolume(tmpVolume, source: this);
   }
 
-  /// Opens or closes the fullscreen playback mode.
-  ///
-  /// Requires a [BuildContext], a [pageBuilder] to render the fullscreen view,
-  /// and an optional [onToggle] callback to react to fullscreen state changes.
+  /// Opens or closes fullscreen playback. Requires a [BuildContext] and a [pageBuilder];
+  /// [onToggle] reacts to fullscreen state changes.
   @override
   Future<void> switchFullScreenMode(
     BuildContext context, {
@@ -890,11 +692,4 @@ class GenericPlaybackController extends OmniPlaybackController {
     _isFullyVisible = value;
     notifyListeners();
   }
-}
-
-class VideoAudioPair {
-  VideoAudioPair(this.videoController, this.audioController);
-
-  final VideoPlaybackController videoController;
-  final AudioPlaybackController? audioController;
 }

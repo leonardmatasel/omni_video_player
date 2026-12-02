@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playlist_controller.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/utils/accessibility/accessible.dart';
+import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 import 'package:omni_video_player/src/utils/animated_fade_visibility.dart';
 import 'package:omni_video_player/src/widgets/opaque_control_surfaces.dart';
 
-/// Overlay buttons for next/previous playlist navigation.
-///
-/// Displayed on top of the video player when in playlist mode.
-/// Buttons are hidden when at the start/end of playlist (unless looping).
+/// Next/previous buttons shown over the player in playlist mode.
+/// Dimmed, not hidden, when there is no video in that direction.
 class PlaylistNavigationOverlay extends StatelessWidget {
   /// The playlist controller managing navigation state.
   final OmniPlaylistController playlistController;
@@ -89,9 +88,12 @@ class _NavigationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = reduceMotionOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
     return AnimatedOpacity(
       opacity: isEnabled ? 1.0 : 0.3,
-      duration: const Duration(milliseconds: 200),
+      duration: duration,
       child: Semantics(
         enabled: isEnabled,
         child: Material(

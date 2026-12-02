@@ -29,7 +29,6 @@ class FileInitializer implements IOmniVideoPlayerInitializerStrategy {
       videoUrl: null,
       dataSource: null,
       file: videoSourceConfiguration.videoFile,
-      audioUrl: null,
       isLive: false,
       globalController: globalController,
       initialPosition: videoSourceConfiguration.initialPosition,
@@ -37,6 +36,7 @@ class FileInitializer implements IOmniVideoPlayerInitializerStrategy {
       initialPlaybackSpeed: videoSourceConfiguration.initialPlaybackSpeed,
       callbacks: callbacks,
       type: videoSourceConfiguration.videoSourceType,
+      mixWithOthers: videoSourceConfiguration.mixWithOthers,
       globalKeyPlayer: options.globalKeyInitializer,
     );
 

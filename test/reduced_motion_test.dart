@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
 import 'package:omni_video_player/src/utils/animated_blurred_circle_background.dart';
+import 'package:omni_video_player/src/widgets/controls/video_control_icon_button.dart';
 import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
+import 'package:omni_video_player/src/widgets/playlist/playlist_navigation_overlay.dart';
 
 import 'support/platform_channel_stubs.dart';
 
@@ -128,6 +130,111 @@ void main() {
     expect(
       tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
       const Duration(milliseconds: 600),
+    );
+  });
+
+  OmniPlaylistController playlistAtFirst() {
+    VideoSourceConfiguration source(String id) =>
+        VideoSourceConfiguration.network(
+          videoUrl: Uri.parse('https://example.com/$id.webm'),
+        );
+    return OmniPlaylistController(
+      configuration: PlaylistConfiguration(items: [source('a'), source('b')]),
+    );
+  }
+
+  // The button's own AnimatedOpacity, nearest to its icon; the overlay has an outer one.
+  AnimatedOpacity previousButtonOpacity(WidgetTester tester) =>
+      tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.byIcon(OmniVideoPlayerThemeData().icons.skipPrevious),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+
+  Widget playlistOverlay(bool reduce, OmniPlaylistController playlist) =>
+      _withMotion(
+        reduce,
+        PlaylistNavigationOverlay(
+          playlistController: playlist,
+          isVisible: true,
+        ),
+      );
+
+  testWidgets('with reduce motion the playlist button changes at once', (
+    tester,
+  ) async {
+    final playlist = playlistAtFirst();
+    addTearDown(playlist.dispose);
+    await tester.pumpWidget(playlistOverlay(true, playlist));
+
+    playlist.next();
+    await tester.pumpWidget(playlistOverlay(true, playlist));
+    await tester.pump();
+
+    final button = previousButtonOpacity(tester);
+    expect(button.duration, Duration.zero);
+    expect(button.opacity, 1.0);
+    expect(
+      tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byWidget(button),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value,
+      1.0,
+    );
+  });
+
+  testWidgets('without reduce motion the playlist button keeps 200 ms', (
+    tester,
+  ) async {
+    final playlist = playlistAtFirst();
+    addTearDown(playlist.dispose);
+    await tester.pumpWidget(playlistOverlay(false, playlist));
+
+    playlist.next();
+    await tester.pumpWidget(playlistOverlay(false, playlist));
+
+    expect(
+      previousButtonOpacity(tester).duration,
+      const Duration(milliseconds: 200),
+    );
+  });
+
+  Widget controlIcon(bool reduce, IconData icon) => _withMotion(
+    reduce,
+    VideoControlIconButton(icon: icon, onPressed: () {}, semanticLabel: 'Mute'),
+  );
+
+  testWidgets('with reduce motion the control icon changes at once', (
+    tester,
+  ) async {
+    await tester.pumpWidget(controlIcon(true, Icons.volume_up));
+
+    await tester.pumpWidget(controlIcon(true, Icons.volume_off));
+    await tester.pump();
+
+    expect(find.byIcon(Icons.volume_up), findsNothing);
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      Duration.zero,
+    );
+  });
+
+  testWidgets('without reduce motion the control icon keeps 100 ms', (
+    tester,
+  ) async {
+    await tester.pumpWidget(controlIcon(false, Icons.volume_up));
+
+    expect(
+      tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration,
+      const Duration(milliseconds: 100),
     );
   });
 }

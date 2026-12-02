@@ -176,6 +176,7 @@ class VideoSourceConfiguration {
 
   /// If `true`, this player leaves other apps' audio playing.
   /// Has no effect on Android, where other audio always keeps playing.
+  /// WebView players (YouTube in a WebView and on web, Vimeo, WebM) ignore it.
   final bool mixWithOthers;
 
   /// Optional HTTP headers (e.g., for authentication) to send with the video request.

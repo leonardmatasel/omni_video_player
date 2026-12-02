@@ -44,6 +44,37 @@ class _Probe extends StatelessWidget {
 }
 
 final _toggles = <bool>[];
+final _routeObserver = RouteObserver<PageRoute<dynamic>>();
+
+// The page under the player: gets didPopNext when the fullscreen above it goes.
+class _Aware extends StatefulWidget {
+  const _Aware({required this.child, required this.onPopNext});
+  final Widget child;
+  final VoidCallback onPopNext;
+  @override
+  State<_Aware> createState() => _AwareState();
+}
+
+class _AwareState extends State<_Aware> with RouteAware {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeObserver.unsubscribe(this);
+    _routeObserver.subscribe(this, ModalRoute.of(context)! as PageRoute);
+  }
+
+  @override
+  void dispose() {
+    _routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() => widget.onPopNext();
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 Widget _fullscreenPage(_StillController controller) => OmniVideoPlayerTheme(
   data: OmniVideoPlayerThemeData(),
@@ -60,6 +91,7 @@ Future<(BuildContext, StateSetter)> _openFullscreen(
   WidgetTester tester,
   _StillController controller, {
   void Function(bool)? onToggle,
+  VoidCallback? onPopNext,
 }) async {
   final playerKey = GlobalKey();
   controller.sharedPlayerNotifier.value = _Probe(key: playerKey);
@@ -67,35 +99,39 @@ Future<(BuildContext, StateSetter)> _openFullscreen(
   late StateSetter rebuildHost;
   await tester.pumpWidget(
     MaterialApp(
-      home: StatefulBuilder(
-        builder: (ctx, setState) {
-          playerContext = ctx;
-          rebuildHost = setState;
-          return OmniVideoPlayerTheme(
-            data: OmniVideoPlayerThemeData(),
-            child: Material(
-              child: Center(
-                child: SizedBox(
-                  width: 320,
-                  height: 180,
-                  child: OmniVideoPlayerControlsOverlay(
-                    controller: controller,
-                    configuration: _config,
-                    callbacks: VideoPlayerCallbacks(
-                      onFullScreenToggled: _toggles.add,
-                    ),
-                    child: OmniVideoPlayerViewport(
+      navigatorObservers: [_routeObserver],
+      home: _Aware(
+        onPopNext: onPopNext ?? () {},
+        child: StatefulBuilder(
+          builder: (ctx, setState) {
+            playerContext = ctx;
+            rebuildHost = setState;
+            return OmniVideoPlayerTheme(
+              data: OmniVideoPlayerThemeData(),
+              child: Material(
+                child: Center(
+                  child: SizedBox(
+                    width: 320,
+                    height: 180,
+                    child: OmniVideoPlayerControlsOverlay(
                       controller: controller,
-                      isFullScreenDisplay: false,
-                      aspectRatio: 16 / 9,
-                      videoFit: BoxFit.contain,
+                      configuration: _config,
+                      callbacks: VideoPlayerCallbacks(
+                        onFullScreenToggled: _toggles.add,
+                      ),
+                      child: OmniVideoPlayerViewport(
+                        controller: controller,
+                        isFullScreenDisplay: false,
+                        aspectRatio: 16 / 9,
+                        videoFit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );
@@ -241,5 +277,71 @@ void main() {
     await _swipeDown(tester, tester.getCenter(find.byType(_Probe)));
 
     expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
+  });
+
+  testWidgets(
+    'system back out of fullscreen gives the page below didPopNext once',
+    (tester) async {
+      final controller = _StillController();
+      var popNext = 0;
+      await _openFullscreen(tester, controller, onPopNext: () => popNext++);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
+      expect(popNext, 1);
+    },
+  );
+
+  testWidgets('a vertical swipe out gives the page below didPopNext once', (
+    tester,
+  ) async {
+    final controller = _StillController();
+    var popNext = 0;
+    await _openFullscreen(tester, controller, onPopNext: () => popNext++);
+
+    await _swipeDown(tester, tester.getCenter(find.byType(_Probe)));
+
+    expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
+    expect(popNext, 1);
+  });
+
+  testWidgets('button exit gives the page below didPopNext once', (
+    tester,
+  ) async {
+    final controller = _StillController();
+    var popNext = 0;
+    final (playerContext, _) = await _openFullscreen(
+      tester,
+      controller,
+      onPopNext: () => popNext++,
+    );
+
+    controller.switchFullScreenMode(playerContext, pageBuilder: null);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
+    expect(popNext, 1);
+  });
+
+  testWidgets('a route pushed while fullscreen shrinks stays up', (
+    tester,
+  ) async {
+    final controller = _StillController();
+    final (playerContext, _) = await _openFullscreen(tester, controller);
+
+    // Back starts the shrink; the route is no longer current when it ends.
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 100));
+    Navigator.of(playerContext)
+        .push(MaterialPageRoute<void>(builder: (_) => const Text('sopra')));
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
+    expect(find.text('sopra'), findsOneWidget);
   });
 }

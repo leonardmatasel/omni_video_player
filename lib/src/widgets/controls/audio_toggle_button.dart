@@ -3,11 +3,8 @@ import 'package:omni_video_player/omni_video_player/controllers/omni_playback_co
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/widgets/controls/video_control_icon_button.dart';
 
-/// A button that toggles between mute and unmute states in a video player.
-///
-/// [AudioToggleButton] listens to the current volume from [OmniPlaybackController]
-/// and updates the icon accordingly. When pressed, it toggles mute/unmute and
-/// optionally triggers [onAudioToggled] callback with the new mute state.
+/// Mute/unmute toggle that follows the volume of [OmniPlaybackController] and updates its icon.
+/// Calls [onAudioToggled] with the new mute state.
 class AudioToggleButton extends StatelessWidget {
   /// Creates a mute/unmute toggle button.
   const AudioToggleButton({

@@ -25,17 +25,14 @@ dependencies:
   flutter:
     sdk: flutter
 
-  video_player: ^2.11.1
-  # video_player (2.11.1) dipende ancora da video_player_android: ^2.9.1, che usa Media3 1.8.x.
-  # Il fix per l'OOM da buffering su video ad alto bitrate (DefaultLoadControl senza limite di memoria)
-  # è stato introdotto in Media3 1.9.0 (androidx/media#2860) e recepito da video_player_android 2.9.3.
-  # Forziamo il minimo a 2.9.5 finché video_player non aggiorna il proprio vincolo. [https://github.com/androidx/media/issues/2860]
-  video_player_android: ^2.9.5
-  wakelock_plus: ^1.4.0
+  # Da 2.12.0 tira video_player_android ^2.11.0, con Media3 >=1.9.0: il fix dell'OOM su video ad alto
+  # bitrate (androidx/media#2860).
+  video_player: ^2.14.1
+  wakelock_plus: ^1.8.2
   synchronized: ^3.4.0+1
 
   visibility_detector: ^0.4.0+2
-  volume_controller: ^3.5.0
+  volume_controller: ^3.7.1
   http: ^1.6.0
   web: ^1.1.1
 
@@ -55,6 +52,7 @@ dev_dependencies:
   # Solo per i test: il finto backend di video_player in test/support.
   video_player_platform_interface: ^6.9.0
   dartdoc: ^9.0.2
+  http_parser: ^4.1.2
 
 flutter:
   assets:

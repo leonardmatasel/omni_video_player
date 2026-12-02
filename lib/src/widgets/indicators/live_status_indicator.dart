@@ -1,12 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
-/// A small visual indicator used to signal that a live video stream is currently playing.
-///
-/// The [LiveStatusIndicator] consists of a circular red dot and a customizable label
-/// (e.g., "LIVE") styled according to the active [OmniVideoPlayerTheme].
-///
-/// Typically displayed in the top control bar of a video player during live streams.
+/// Red dot and label (e.g. "LIVE") shown while a live stream plays, styled by [OmniVideoPlayerTheme].
 class LiveStatusIndicator extends StatelessWidget {
   /// Creates a live indicator widget.
   ///

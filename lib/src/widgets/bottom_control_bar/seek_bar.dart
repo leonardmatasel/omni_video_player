@@ -5,36 +5,8 @@ import 'package:omni_video_player/src/widgets/bottom_control_bar/progress_bar_wi
 import 'package:omni_video_player/src/widgets/indicators/playback_time_display.dart';
 import 'package:omni_video_player/src/widgets/indicators/remaining_playback_time.dart';
 
-/// A customizable seek bar widget for video playback control using a custom progress bar.
-///
-/// Displays a progress bar representing the current playback position within the total duration of the media,
-/// with optional display of current time, duration, and remaining playback time.
-///
-/// Features:
-/// - Shows playback progress visually with a custom progress bar and thumb.
-/// - Allows seeking interaction if enabled, with callbacks for drag start, update, and drag end events.
-/// - Uses the app's theme color for the active portion and thumb.
-/// - Optionally displays current playback time and total duration.
-/// - Optionally shows remaining playback time below the progress bar.
-/// - Supports injecting custom widgets for duration and remaining time displays.
-/// - Integrates with [OmniPlaybackController] to reflect current playback state.
-///
-/// Usage example:
-/// ```dart
-/// SeekBar(
-///   duration: videoDuration,
-///   position: currentPosition,
-///   bufferedPosition: bufferedPosition,
-///   onChanged: (pos) => controller.seekTo(pos),
-///   onChangeStart: (pos) => // handle drag start,
-///   onChangeEnd: (pos) => // handle drag end,
-///   showCurrentTime: true,
-///   showDurationTime: true,
-///   showRemainingTime: false,
-///   allowSeeking: true,
-///   controller: playbackController,
-/// )
-/// ```
+/// Custom progress bar for seeking: shows position, optional time labels, and calls
+/// back on drag start, update and end. Reflects [OmniPlaybackController] state.
 class SeekBar extends StatelessWidget {
   final Duration duration;
   final Duration position;

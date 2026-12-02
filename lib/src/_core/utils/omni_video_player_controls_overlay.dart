@@ -23,13 +23,8 @@ import '../../widgets/indicators/animated_skip_indicator.dart';
 
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
-/// Overlay widget managing playback controls, gestures, and skip indicators.
-///
-/// Features:
-/// - Auto-hiding and showing of controls.
-/// - Double-tap to skip forward/backward.
-/// - Gradient bottom bar with playback controls.
-/// - Optional custom overlay layers.
+/// Overlay managing playback controls, gestures and skip indicators: auto-hide,
+/// double-tap to skip, gradient bottom bar, and optional custom layers.
 class OmniVideoPlayerControlsOverlay extends StatefulWidget {
   const OmniVideoPlayerControlsOverlay({
     super.key,
@@ -219,10 +214,8 @@ class _OmniVideoPlayerControlsOverlayState
                   opts,
                 );
 
-                // Only the active display reports visibility: in fullscreen the
-                // normal-view overlay is still mounted behind the route and
-                // would otherwise fight the fullscreen overlay, thrashing the
-                // value (e.g. playlist prev/next buttons pulsing on/off).
+                // Only the active display reports visibility: the normal-view overlay stays
+                // mounted behind the fullscreen route and would fight it.
                 if (widget.isFullScreenDisplay == ctrl.isFullScreen) {
                   widget.callbacks.onCenterControlsVisibilityChanged?.call(
                     isButtonVisible,
@@ -258,10 +251,8 @@ class _OmniVideoPlayerControlsOverlayState
                       behavior: native
                           ? HitTestBehavior.deferToChild
                           : HitTestBehavior.opaque,
-                      // Zoom lives here and not on the video: the double-tap
-                      // zones above it are opaque (on web a translucent zone
-                      // lets the tap fall through to the HTML element), so a
-                      // recognizer under them never reaches the gesture arena.
+                      // Zoom lives here, not on the video: the opaque double-tap zones above
+                      // would otherwise keep a recognizer underneath out of the gesture arena.
                       onScaleStart: opts.enableZoom ? _onScaleStart : null,
                       onScaleUpdate: opts.enableZoom ? _onScaleUpdate : null,
                       onTap: native
@@ -531,11 +522,8 @@ class _OmniVideoPlayerControlsOverlayState
           Positioned.fill(
             child: AspectRatio(
               aspectRatio: aspectRatio > 0 ? aspectRatio : 16 / 9,
-              // In fullscreen the overlay covers the whole screen, so inset it
-              // to the safe area — otherwise buttons (e.g. playlist prev/next)
-              // sit under the notch / Dynamic Island. Not applied when embedded:
-              // the player isn't at a screen edge there and a parent has usually
-              // already consumed the inset.
+              // Fullscreen only: inset to the safe area so buttons don't sit under the notch.
+              // Embedded players are not at a screen edge, so no inset there.
               child: ctrl.isFullScreen
                   ? SafeArea(child: overlay.widget)
                   : overlay.widget,

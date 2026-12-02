@@ -18,10 +18,8 @@ import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 import '../../src/_youtube/web/player_widget_interface.dart';
 
-/// A configurable and extensible video player supporting multiple video sources.
-///
-/// Supports YouTube, network URLs, and local videos (other platforms planned).
-/// Handles theming, initialization, controller binding, and error display.
+/// Configurable video player supporting multiple sources (YouTube, network, local).
+/// Handles theming, initialization, controller binding and error display.
 class OmniVideoPlayerManager extends StatefulWidget {
   const OmniVideoPlayerManager({
     super.key,
@@ -190,10 +188,8 @@ class _OmniVideoPlayerManagerState extends State<OmniVideoPlayerManager> {
         final customWidgets = config.customPlayerWidgets;
         final visibilityOptions = config.playerUIVisibilityOptions;
 
-        // Rebuild this outer frame only when isReady/hasError change — the only
-        // things it reads. On a ~5x/sec position tick the player subtree is no
-        // longer reconstructed; the view and its controls update via their own
-        // (narrower) listeners instead. Cuts rebuild churn / jank.
+        // Rebuild only on isReady/hasError changes, the only things this frame reads.
+        // The view and its controls update through their own narrower listeners.
         return _ReadyErrorGate(
           controller: controller,
           builder: (context, isReady, hasError) {
@@ -258,10 +254,8 @@ class _OmniVideoPlayerManagerState extends State<OmniVideoPlayerManager> {
   }
 }
 
-/// Rebuilds [builder] only when the controller's `isReady`/`hasError` change,
-/// instead of on every ~5x/sec position notification (an `AnimatedBuilder`
-/// would). The builder reads only those two flags; the player view and its
-/// controls keep updating through their own narrower listeners.
+/// Rebuilds [builder] only when `isReady`/`hasError` change, not on every position tick.
+/// The player view and its controls keep updating through their own listeners.
 class _ReadyErrorGate extends StatefulWidget {
   const _ReadyErrorGate({required this.controller, required this.builder});
 

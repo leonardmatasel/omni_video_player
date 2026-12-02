@@ -11,11 +11,8 @@ import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_ove
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
-/// A full-featured video player widget that handles:
-/// - Video rendering and visibility detection
-/// - Overlay controls and transitions
-/// - Thumbnail display before/after playback
-/// - Auto-pause when out of view
+/// Full-featured video player: rendering, visibility detection, overlay controls,
+/// thumbnail before/after playback, and auto-pause when out of view.
 class OmniVideoPlayerView extends StatefulWidget {
   final VideoPlayerConfiguration configuration;
   final VideoPlayerCallbacks callbacks;
@@ -63,10 +60,8 @@ class _OmniVideoPlayerViewState extends State<OmniVideoPlayerView> {
     }
   }
 
-  // Snapshot of only the coarse controller properties this widget's own build
-  // reads. The dynamic children (viewport, controls overlay, seek bar) already
-  // rebuild via their own AnimatedBuilders, so a full setState here on every
-  // ~5x/sec position tick just wastes frame budget and causes jank. (S1)
+  // Snapshot of the coarse controller properties this build reads. Dynamic children
+  // rebuild through their own AnimatedBuilders, so no setState on every position tick.
   bool _lastReady = false;
   Size _lastSize = Size.zero;
   bool _lastStarted = false;

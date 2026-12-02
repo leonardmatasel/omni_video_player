@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
-/// A widget that displays the remaining time of a video in `HH:MM:SS` or `MM:SS` format.
-///
-/// [RemainingPlaybackTime] is typically shown in the video player UI to indicate
-/// how much time is left before the video ends.
+/// Remaining time as `HH:MM:SS` or `MM:SS`, typically in the player UI.
 class RemainingPlaybackTime extends StatelessWidget {
   /// Creates a widget to display the remaining video duration.
   const RemainingPlaybackTime({super.key, required this.duration});

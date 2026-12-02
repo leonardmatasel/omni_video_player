@@ -9,11 +9,8 @@ import 'package:omni_video_player/omni_video_player/models/video_source_configur
 import 'package:omni_video_player/src/_youtube/youtube_webview_controller.dart';
 import 'package:omni_video_player/src/_youtube/_model/youtube_player_state.dart';
 
-/// Handles YouTube mobile player events triggered from WebView.
-///
-/// This class acts as an adapter between raw YouTube JS events and
-/// the `YoutubeWebViewController` state logic, providing controlled
-/// updates for play/pause, seeking, buffering, and error management.
+/// Adapter from raw YouTube JS events to `YoutubeWebViewController` state:
+/// play/pause, seeking, buffering and error handling.
 class YouTubeWebViewEventHandler {
   final YouTubeWebViewController controller;
   final VideoPlayerConfiguration configuration;
@@ -68,14 +65,12 @@ class YouTubeWebViewEventHandler {
     }
 
     // Resume after seeking if necessary
-    if (controller.isSeeking) {
+    if (controller.isSeeking && controller.seekIssued) {
       _handleSeekCompletion();
     }
   }
 
-  bool get _isDurationUnset =>
-      controller.duration == const Duration(seconds: 1) ||
-      controller.duration == Duration.zero;
+  bool get _isDurationUnset => !controller.hasKnownDuration;
 
   Future<void> _initializeControllerFromYouTube() async {
     if (_initializing) return;
@@ -147,6 +142,12 @@ class YouTubeWebViewEventHandler {
     controller
       ..duration = Duration(seconds: seconds - 2)
       ..isLive = false;
+
+    // Il seek iniziale è saltato finché il video sembrava una diretta.
+    final start = configuration.videoSourceConfiguration.initialPosition;
+    if (start > Duration.zero && controller.currentPosition < start) {
+      await controller.seekTo(start, skipHasPlaybackStarted: true);
+    }
   }
 
   Future<void> _applyInitialSettings(
@@ -161,17 +162,14 @@ class YouTubeWebViewEventHandler {
       controller.hasStarted = false;
     }
 
-    // Apply initial volume or mute
-    if (sourceConfig.autoMuteOnStart) {
-      controller.mute();
-    } else {
-      // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
-      controller.volume =
-          sourceConfig.hasExplicitVolume ||
-              !sourceConfig.synchronizeMuteAcrossPlayers
-          ? sourceConfig.initialVolume
-          : GlobalPlaybackController().currentVolume;
-    }
+    // Il volume condiviso vale solo con synchronizeMuteAcrossPlayers e senza initialVolume.
+    // Si imposta anche col muto, perche' unMute() torni a quel livello.
+    controller.volume =
+        sourceConfig.hasExplicitVolume ||
+            !sourceConfig.synchronizeMuteAcrossPlayers
+        ? sourceConfig.initialVolume
+        : GlobalPlaybackController().currentVolume;
+    if (sourceConfig.autoMuteOnStart) controller.mute();
 
     // Apply playback speed
     controller.setPlaybackSpeed(sourceConfig.initialPlaybackSpeed);
@@ -179,10 +177,8 @@ class YouTubeWebViewEventHandler {
     // Control autoplay and visibility
     if (!sourceConfig.autoPlay ||
         (!controller.isFullyVisible && !controller.hasStarted)) {
-      // Init can finish late (the duration poll runs while the player loads).
-      // If playback already kicked off in the meantime (user tap or autoplay),
-      // don't clobber it with the initial pause. YT state 1 = playing,
-      // 3 = buffering (a play was requested and is loading) — skip in both.
+      // Init can finish late. If playback already started (tap or autoplay), don't
+      // clobber it with the initial pause. YT states 1 (playing) and 3 (buffering) are skipped.
       final state = double.tryParse(
         (await controller.runWithResult('getPlayerState')).trim(),
       )?.round();

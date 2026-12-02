@@ -35,13 +35,19 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   /// Speeds set on any player, in order.
   final List<double> speeds = <double>[];
 
+  /// The `formatHint` of each player created, in creation order.
+  final List<VideoFormat?> formats = <VideoFormat?>[];
+
   final List<StreamController<VideoEvent>> _events =
       <StreamController<VideoEvent>>[];
   final List<StreamController<VideoEvent>> _held =
       <StreamController<VideoEvent>>[];
   final Map<int, StreamController<VideoEvent>> _eventsById =
       <int, StreamController<VideoEvent>>{};
+  final Map<int, Duration> _positionById = <int, Duration>{};
   int _nextPlayerId = 0;
+
+  static const _duration = Duration(seconds: 10);
 
   /// Reports that [playerId] started buffering; it never reports the end.
   void sendBufferingStart(int playerId) {
@@ -56,7 +62,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
       events.add(
         VideoEvent(
           eventType: VideoEventType.initialized,
-          duration: const Duration(seconds: 10),
+          duration: _duration,
           size: size,
         ),
       );
@@ -70,6 +76,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
   Future<int?> createWithOptions(VideoCreationOptions options) async {
     calls.add('create');
+    formats.add(options.dataSource.formatHint);
 
     return _nextPlayerId++;
   }
@@ -94,7 +101,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
         events.add(
           VideoEvent(
             eventType: VideoEventType.initialized,
-            duration: const Duration(seconds: 10),
+            duration: _duration,
             size: size,
           ),
         );
@@ -110,6 +117,12 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Future<void> play(int playerId) async {
     if (failPlay) throw StateError('play failed');
     calls.add('play');
+    // Playing from the end reports completion, as the platform does.
+    if ((_positionById[playerId] ?? Duration.zero) >= _duration) {
+      _eventsById[playerId]!.add(
+        VideoEvent(eventType: VideoEventType.completed),
+      );
+    }
   }
 
   @override
@@ -119,6 +132,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Future<void> seekTo(int playerId, Duration position) async {
     await Future<void>.delayed(seekLatency);
     calls.add('seek:${position.inMilliseconds}');
+    _positionById[playerId] = position;
   }
 
   @override

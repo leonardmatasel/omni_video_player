@@ -39,8 +39,7 @@ void main() {
       final c = _vimeo();
       c.dispose();
 
-      // Before the fix these throw "A VimeoController was used after being
-      // disposed." because the setters call notifyListeners() unconditionally.
+      // Setters must not throw after dispose, even though they notify listeners.
       expect(() => c.currentPosition = const Duration(seconds: 5),
           returnsNormally);
       expect(() => c.isPlaying = true, returnsNormally);

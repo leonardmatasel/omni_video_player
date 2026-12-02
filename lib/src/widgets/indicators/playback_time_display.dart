@@ -2,12 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
-/// A widget that displays the current playback time and/or total duration of a video.
-///
-/// The [PlaybackTimeDisplay] is typically shown in the video player's control bar and
-/// adapts its content based on [showCurrentTime] and [showDurationTime] flags.
-///
-/// It uses [OmniPlaybackController] to access current playback position and duration.
+/// Current position and/or total duration, chosen by [showCurrentTime] and [showDurationTime],
+/// read from [OmniPlaybackController].
 class PlaybackTimeDisplay extends StatelessWidget {
   /// Creates a widget that shows formatted video time indicators.
   const PlaybackTimeDisplay({

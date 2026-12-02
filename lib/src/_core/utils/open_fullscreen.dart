@@ -5,22 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_player_controls_overlay.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
-/// Opens [page] as the topmost entry of the Overlay that hosts the caller, with
-/// an empty route behind it that keeps pop and the back button.
-///
-/// Not the route itself: a route only paints above the route below it, so any
-/// OverlayEntry the app inserted over the route stack — a player living in one,
-/// a banner, a PiP — would cover fullscreen.
-///
-/// The page grows from the inline player around [context] and shrinks back
-/// into it; with no inline player on screen it fades, and with
-/// animations off ([reduceMotionOf]) it just appears. Completes once it is gone.
-/// One thing at a time: growth, system UI (see [onFullscreenSettled]), controls,
-/// and the other way round on exit.
-///
-/// [routeSettings] names that route, so a `NavigatorObserver` of the app can
-/// tell it apart from a page of its own. [onShrink] runs as the page starts
-/// shrinking back.
+/// Opens [page] as the topmost Overlay entry of [context], above an empty route that keeps pop and back.
+/// A route alone would be covered by any OverlayEntry (e.g. a PiP player) inserted over the stack.
+/// Grows from the inline player and shrinks back into it; fades when none is on screen.
 Future<void> openFullscreen(
   BuildContext context,
   WidgetBuilder page, {
@@ -103,7 +90,13 @@ class _FullscreenRoute extends PageRouteBuilder<void> {
   Future<void> shrink() async {
     onShrink?.call();
     await controller!.reverse();
-    if (isActive) navigator!.removeRoute(this);
+    if (!isActive) return;
+    // pop tells the observers and the route below; removeRoute only removes.
+    if (isCurrent) {
+      navigator!.pop();
+    } else {
+      navigator!.removeRoute(this);
+    }
   }
 }
 

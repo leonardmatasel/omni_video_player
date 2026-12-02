@@ -5,23 +5,8 @@ import 'package:omni_video_player/omni_video_player/models/video_player_configur
 import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.dart';
 import 'package:omni_video_player/src/utils/animated_fade_visibility.dart';
 
-/// A play/pause button that fades in or out automatically based on playback state.
-///
-/// This widget provides a responsive play/pause button that:
-/// - Fades out when the video is buffering or controls are hidden.
-/// - Optionally shows a replay button when playback finishes.
-/// - Automatically respects fullscreen and UI visibility options.
-/// - Uses [AnimatedFadeVisibility] to transition smoothly between visible states.
-///
-/// Typical use case:
-/// ```dart
-/// AutoHidePlayPauseButton(
-///   visible: controller.isControlsVisible,
-///   controller: controller,
-///   configuration: config,
-///   callbacks: callbacks,
-/// )
-/// ```
+/// Play/pause button that fades out while buffering or when controls are hidden,
+/// and optionally shows replay at the end. Uses [AnimatedFadeVisibility].
 class PlaybackCenterButton extends StatefulWidget {
   /// Whether the button should currently be visible.
   ///

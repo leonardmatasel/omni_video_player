@@ -22,7 +22,6 @@ class AssetInitializer implements IOmniVideoPlayerInitializerStrategy {
       videoUrl: null,
       dataSource: videoSourceConfiguration.videoDataSource!,
       file: null,
-      audioUrl: null,
       isLive: false,
       globalController: globalController,
       initialPosition: videoSourceConfiguration.initialPosition,
@@ -30,6 +29,7 @@ class AssetInitializer implements IOmniVideoPlayerInitializerStrategy {
       initialPlaybackSpeed: videoSourceConfiguration.initialPlaybackSpeed,
       callbacks: callbacks,
       type: videoSourceConfiguration.videoSourceType,
+      mixWithOthers: videoSourceConfiguration.mixWithOthers,
       globalKeyPlayer: options.globalKeyInitializer,
     );
 

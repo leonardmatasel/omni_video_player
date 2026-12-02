@@ -33,11 +33,8 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
     final videoInfo = await YouTubeService.getVideoYoutubeDetails(videoId);
     final isLiveStream = videoInfo?.isLive ?? false;
 
-    // YouTube live streams can't be played natively: getHttpLiveStreamUrl's HLS
-    // segments always return 403 (googlevideo session/PoToken access control —
-    // upstream Hexer10/youtube_explode_dart#373, still open). The WebView/iframe
-    // plays live reliably, so route live straight there instead of attempting
-    // the native HLS path that always 403s and only falls back after a delay.
+    // Native HLS for YouTube live always returns 403 (googlevideo PoToken access
+    // control, upstream youtube_explode_dart#373). Route live straight to the WebView.
     if (isLiveStream) {
       return _initializeWebViewFallback(videoId, true);
     }
@@ -69,10 +66,8 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
         return _initializeWebViewFallback(videoId, false);
       }
 
-      // No WebView fallback: rethrow so the initializer handles the retry via
-      // its normal path (error view + visibility-retry / ready-timeout), which
-      // re-extracts fresh URLs thanks to the cache eviction above. Avoids a
-      // fragile recursive refresh() re-entering _initializePlayer from here.
+      // Rethrow so the initializer's normal retry handles it; the cache eviction
+      // above yields fresh URLs. No recursive refresh() from here.
       rethrow;
     }
   }
@@ -91,11 +86,9 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
 
     return _YouTubeStreamData(
       videoUrl: Uri.parse(urls.videoStreamUrl),
-      audioUrl: urls.audioStreamUrl != null
-          ? Uri.parse(urls.audioStreamUrl!)
-          : null,
       qualityUrls: urls.videoQualityUrls,
       currentQuality: urls.currentQuality,
+      duration: urls.duration,
     );
   }
 
@@ -109,7 +102,6 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
   ) async {
     return GenericPlaybackController.create(
       videoUrl: data.videoUrl,
-      audioUrl: data.audioUrl,
       dataSource: null,
       file: null,
       isLive: isLive,
@@ -119,25 +111,17 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
       initialPlaybackSpeed: sourceConfig.initialPlaybackSpeed,
       callbacks: callbacks,
       type: sourceConfig.videoSourceType,
+      mixWithOthers: sourceConfig.mixWithOthers,
       globalKeyPlayer: config.globalKeyInitializer,
       qualityUrls: data.qualityUrls,
       currentVideoQuality: data.currentQuality,
-      knownDuration: _durationFromUrl(data.videoUrl),
+      knownDuration: data.duration,
     );
   }
 
   // ----------------------------------------------------------
   // ⚙️ Helpers
   // ----------------------------------------------------------
-
-  /// The real length from the stream's `dur=`: AVFoundation can report double
-  /// it on YouTube's adaptive streams (#88).
-  Duration? _durationFromUrl(Uri url) {
-    final seconds = double.tryParse(url.queryParameters['dur'] ?? '');
-    return seconds == null
-        ? null
-        : Duration(milliseconds: (seconds * 1000).round());
-  }
 
   void _registerSharedPlayer(GenericPlaybackController controller) {
     controller.sharedPlayerNotifier.value = VideoPlayer(
@@ -168,14 +152,14 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
 
 class _YouTubeStreamData {
   final Uri videoUrl;
-  final Uri? audioUrl;
   final Map<OmniVideoQuality, Uri>? qualityUrls;
   final OmniVideoQuality? currentQuality;
+  final Duration? duration;
 
   const _YouTubeStreamData({
     required this.videoUrl,
-    this.audioUrl,
     this.qualityUrls,
     this.currentQuality,
+    this.duration,
   });
 }

@@ -35,11 +35,40 @@ class _SyncImage extends ImageProvider<_SyncImage> {
       );
 }
 
+/// Una GIF gia' in cache: il primo frame c'e' prima di ogni listener, gli altri
+/// arrivano con [emit].
+class _FramesCompleter extends ImageStreamCompleter {
+  _FramesCompleter(this.image) {
+    emit();
+  }
+
+  final ui.Image image;
+
+  bool get listening => hasListeners;
+
+  void emit() => setImage(ImageInfo(image: image.clone()));
+}
+
+class _CachedGif extends ImageProvider<_CachedGif> {
+  _CachedGif(this.completer);
+
+  final _FramesCompleter completer;
+
+  @override
+  Future<_CachedGif> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_CachedGif key, ImageDecoderCallback decode) =>
+      completer;
+}
+
 Widget _player({
   double? customAspectRatioNormal,
   ImageProvider? thumbnail,
   Widget? loadingWidget,
   bool inList = false,
+  bool showThumbnailAtStart = true,
   Key? key,
   String video = 'portrait.webm',
 }) {
@@ -55,6 +84,7 @@ Widget _player({
       ),
       playerUIVisibilityOptions: PlayerUIVisibilityOptions(
         customAspectRatioNormal: customAspectRatioNormal,
+        showThumbnailAtStart: showThumbnailAtStart,
       ),
     ),
     callbacks: const VideoPlayerCallbacks(),
@@ -129,6 +159,26 @@ void main() {
       await _drainReadinessWatchdog(tester);
     },
   );
+
+  testWidgets('thumbnail: a cached GIF is listened to for one frame only', (
+    tester,
+  ) async {
+    final image = (await tester.runAsync(
+      () => createTestImage(width: 100, height: 150),
+    ))!;
+    final gif = _FramesCompleter(image);
+    // Thumbnail nascosta: l'unico ascoltatore resta l'initializer, che ne legge il ratio.
+    await tester.pumpWidget(
+      _player(thumbnail: _CachedGif(gif), showThumbnailAtStart: false),
+    );
+    await tester.pump();
+
+    // Il frame in cache basta: i frame dopo non trovano piu' chi li ascolta.
+    expect(gif.listening, isFalse);
+
+    await _drainReadinessWatchdog(tester);
+  });
+
   testWidgets('a custom loader without a name reads the theme loadingLabel', (
     tester,
   ) async {

@@ -3,10 +3,12 @@
 Tipo: lezione
 Da: accessibilita
 Effort: accessibilita
-Stato: ti chiede
+Stato: da applicare
 Cambia: docs/agents/come-decide.md
 Area: tecnica
 Fonte: accessibilita revisione domanda 1
+Deciso: da sola · 2026-12-02
+Motivo: stessa scelta in punteggio-pub tickets/23: la code review segnala sfondo, morph e crossfade che «ignorano `reduceMotionOf`», il dev tiene la correzione nell'effort e il codice la legge da `reduceMotionOf`
 
 ## Domanda
 

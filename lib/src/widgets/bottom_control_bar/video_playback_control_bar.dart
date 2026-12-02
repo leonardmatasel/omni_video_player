@@ -8,14 +8,8 @@ import 'package:omni_video_player/src/_core/omni_video_player_fullscreen.dart';
 
 import '../controls/playback_speed_menu_button.dart';
 
-/// A widget that displays the bottom bar of video player controls.
-///
-/// [VideoPlaybackControlBar] includes mute/unmute button, seek bar,
-/// and full screen toggle button. It connects with the provided
-/// [OmniPlaybackController], [VideoPlayerConfiguration], and [VideoPlayerCallbacks]
-/// to handle user interactions and playback configuration.
-///
-/// This widget is typically used as part of a video player UI.
+/// Bottom bar of player controls: mute button, seek bar and fullscreen toggle.
+/// Wired to [OmniPlaybackController], [VideoPlayerConfiguration] and [VideoPlayerCallbacks].
 class VideoPlaybackControlBar extends StatelessWidget {
   /// Creates a control bar widget for the bottom of a video player.
   const VideoPlaybackControlBar({
@@ -57,10 +51,7 @@ class VideoPlaybackControlBar extends StatelessWidget {
               callbacks.onSeekStart?.call(value);
               onStartInteraction();
             },
-            onSeekEnd: (value) {
-              callbacks.onSeekEnd?.call(value);
-              onEndInteraction();
-            },
+            onSeekEnd: (_) => onEndInteraction(),
             controller: controller,
             liveLabel: options.liveLabel,
             showCurrentTime: options.playerUIVisibilityOptions.showCurrentTime,
@@ -101,15 +92,8 @@ class VideoPlaybackControlBar extends StatelessWidget {
           ),
         ...options.customPlayerWidgets.trailingBottomButtons,
 
-        /// Mostra il bottone per cambiare qualità video.
-        ///
-        /// - Viene mostrato solo se [showSwitchVideoQuality] è `true`.
-        /// - Se [controller.availableVideoQualities] non è vuoto, il bottone apre
-        ///   la dialog con le qualità disponibili.
-        /// - Se [controller.availableVideoQualities] è vuoto:
-        ///   - Se [showSwitchWhenOnlyAuto] è `true`, viene comunque mostrato il bottone
-        ///     che apre la dialog con la sola opzione "Auto".
-        ///   - Se [showSwitchWhenOnlyAuto] è `false`, il bottone non viene mostrato.
+        /// Bottone qualità, solo se [showSwitchVideoQuality] è `true`. Senza qualità disponibili
+        /// mostra la sola "Auto" se [showSwitchWhenOnlyAuto] è `true`, altrimenti nulla.
         if (options.playerUIVisibilityOptions.showSwitchVideoQuality &&
             (controller.availableVideoQualities?.isNotEmpty == true ||
                 options.playerUIVisibilityOptions.showSwitchWhenOnlyAuto))

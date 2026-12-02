@@ -61,7 +61,6 @@ class NetworkInitializer implements IOmniVideoPlayerInitializerStrategy {
               : videoSourceConfiguration.videoUrl!,
           dataSource: null,
           file: null,
-          audioUrl: null,
           isLive: false,
           globalController: globalController,
           initialPosition: videoSourceConfiguration.initialPosition,

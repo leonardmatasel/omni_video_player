@@ -6,25 +6,9 @@ import 'package:omni_video_player/src/utils/accessibility/accessible.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 import 'package:omni_video_player/src/widgets/opaque_control_surfaces.dart';
 
-/// A play/pause toggle button with animated icon and optional replay support.
-///
-/// The [VideoPlayPauseButton] displays an animated play/pause icon that reflects the current
-/// playback state of the provided [OmniPlaybackController].
-///
-/// When the video is finished and is not a live stream, a replay icon is shown if [showReplayButton] is `true`.
-/// Tapping the replay icon restarts playback and optionally triggers the [onReplay] callback.
-///
-/// This widget also supports automatically muting the video on the first play using [autoMuteOnStart].
-///
-/// ### Example usage:
-/// ```dart
-/// VideoPlayPauseButton(
-///   controller: myController,
-///   autoMuteOnStart: true,
-///   onReplay: () => print("Video replayed"),
-///   onFinish: () => print("Video finished"),
-/// )
-/// ```
+/// Play/pause toggle with an animated icon that follows [OmniPlaybackController].
+/// For finished non-live videos shows replay when [showReplayButton] is `true`.
+/// [autoMuteOnStart] mutes on first play.
 class VideoPlayPauseButton extends StatefulWidget {
   /// Creates a toggle button for play, pause, and optionally replay.
   ///

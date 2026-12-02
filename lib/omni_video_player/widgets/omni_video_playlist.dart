@@ -24,6 +24,9 @@ import 'package:omni_video_player/src/widgets/playlist/playlist_navigation_overl
 /// every video starts on its own.
 class OmniVideoPlaylist extends StatefulWidget {
   /// Playlist behaviour (items, initial index, autoAdvance, loop).
+  ///
+  /// Read once, when the widget is created: a new value from the parent does
+  /// not apply. To play a different playlist, give the widget a new [key].
   final PlaylistConfiguration playlistConfiguration;
 
   /// Base player configuration; the per-item source is merged onto it.
@@ -33,6 +36,9 @@ class OmniVideoPlaylist extends StatefulWidget {
   final VideoPlayerCallbacks callbacks;
 
   /// Optional playlist-level callbacks.
+  ///
+  /// Read once, when the widget is created: a new value from the parent does
+  /// not apply. To use different callbacks, give the widget a new [key].
   final PlaylistCallbacks? playlistCallbacks;
 
   /// Called once with the created [OmniPlaylistController] for external control.

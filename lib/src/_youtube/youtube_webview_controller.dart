@@ -26,6 +26,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
   bool _hasStarted = false;
   bool _isLive = false;
   bool _isSeeking = false;
+  // Il player ha ricevuto un seekTo durante il seek: solo allora uno stato lo chiude.
+  bool _seekIssued = false;
   bool _isBuffering = false;
   bool _isFullyVisible = false;
   bool _isLoadedVideo = false;
@@ -35,12 +37,10 @@ class YouTubeWebViewController extends OmniPlaybackController {
   bool? wasPlayingBeforeGoOnFullScreen;
   Timer? _resizeWindow;
 
-  /// Failsafe so a dropped JS state-change event can't leave the seek stuck. (B4)
+  /// Failsafe so a dropped JS state-change event can't leave the seek stuck.
   Timer? _seekFallbackTimer;
-  // Volume is tracked on a normalised 0.0-1.0 scale (the setter converts to
-  // YouTube's 0-100 API). A 0-100 initial here would leak into the shared
-  // GlobalPlaybackController and break other players (e.g. Vimeo's
-  // player.setVolume() which only accepts 0-1).
+  // Volume is kept on a normalised 0.0-1.0 scale; a 0-100 value would leak into
+  // GlobalPlaybackController and break players like Vimeo that only accept 0-1.
   double _volume = 1.0;
   double _previousVolume = 1.0;
   Duration _duration = Duration.zero;
@@ -212,10 +212,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
   }) async {
     final varArgs = await _prepareData(data);
 
-    // Coerce the JS result to a String: WKWebView's evaluateJavaScript can't
-    // bridge a bare number and returns "unsupported type" (result null) on some
-    // iOS/simulator builds, which left getDuration unparsed and the player
-    // stuck "not ready". A String always bridges.
+    // Coerce the JS result to a String: WKWebView can't bridge bare numbers on some
+    // iOS builds and returns null instead. A String always bridges.
     final result = await webViewController?.evaluateJavascript(
       source: 'String(player.$functionName($varArgs));',
     );
@@ -274,13 +272,18 @@ class YouTubeWebViewController extends OmniPlaybackController {
   @override
   bool get isSeeking => _isSeeking;
 
+  /// Read by the event handler: a state change closes only a seek that was issued.
+  bool get seekIssued => _seekIssued;
+
   @override
   set isSeeking(bool value) {
+    final bool ended = _isSeeking && !value;
     _isSeeking = value;
     if (!value) {
+      _seekIssued = false;
       _seekFallbackTimer?.cancel();
-      callbacks.onSeekEnd?.call(currentPosition);
     }
+    if (ended) callbacks.onSeekEnd?.call(currentPosition);
     notifyListeners();
   }
 
@@ -310,12 +313,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
     notifyListeners();
   }
 
-  /// `YouTubeWebViewInitializer` seeds a one-second placeholder while the
-  /// duration poll runs, and the handler's `play()` sets `hasStarted` before it
-  /// resolves. A value-based check cannot tell that placeholder from a real
-  /// duration — and it would have to, because the handler stores
-  /// `getDuration() - 2`, so a genuine 3s video also measures exactly one
-  /// second. Only the assignment knows. (GitHub #84)
+  /// Duration is known by flag, not by value: the seeded 1s placeholder is
+  /// indistinguishable from a real 3s video (stored as `getDuration() - 2`). GitHub #84.
   @override
   bool get hasKnownDuration => _hasKnownDuration;
 
@@ -371,11 +370,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
     notifyListeners();
   }
 
-  /// Opaque control surfaces are only needed when WE draw the center
-  /// play/pause over the iframe (omni-custom mode), to mask YouTube's paused
-  /// branding underneath. In native-controls mode YouTube owns the center, so
-  /// our play/replay (shown only at start/end) keeps the normal translucency
-  /// like every other player.
+  /// Opaque surfaces are needed only when we draw the center play/pause over the iframe
+  /// (omni-custom mode), to mask YouTube's paused branding. Native-controls mode stays translucent.
   @override
   bool get requiresOpaqueControlButtons => !usesNativeCenterControls;
 
@@ -412,9 +408,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
       return;
     }
 
-    // Clamp instead of bailing out (B5): the old `else` branch left [isSeeking]
-    // stuck true (only a later JS event could clear it) and the optimistic
-    // [currentPosition] below could exceed the duration.
+    // Clamp so the optimistic [currentPosition] below never exceeds the duration.
     if (duration > Duration.zero && position > duration) {
       position = duration;
     }
@@ -432,11 +426,12 @@ class YouTubeWebViewController extends OmniPlaybackController {
     await webViewController?.evaluateJavascript(
       source: 'seekTo(${position.inSeconds}, true);',
     );
+    if (isSeeking) _seekIssued = true;
     currentPosition = position;
 
     // Failsafe: if the state-change event that clears the seek never arrives,
     // complete it anyway so controls don't stay frozen. Cancelled by the
-    // isSeeking setter. (B4)
+    // isSeeking setter.
     if (isSeeking) {
       _seekFallbackTimer?.cancel();
       _seekFallbackTimer = Timer(const Duration(seconds: 3), () {
@@ -463,9 +458,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
       isFullScreen = true;
       onToggle?.call(true);
 
-      // FIX LIVE: entering fullscreen can freeze a live stream on the route
-      // change. Instead of one blind 500ms play, retry until it actually
-      // resumes (bounded) so it self-corrects however long the freeze lasts. (A4)
+      // Entering fullscreen can freeze a live stream on the route change:
+      // retry the play until it resumes, bounded.
       if (isLive && wasPlayingBeforeGoOnFullScreen == true) {
         _ensureLivePlayingAfterRouteChange();
       }
@@ -496,7 +490,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
   }
 
   /// Retries play until a live stream actually resumes after the fullscreen
-  /// route change froze it (bounded, condition-checked). (A4)
+  /// route change froze it (bounded, condition-checked).
   Future<void> _ensureLivePlayingAfterRouteChange() async {
     for (var attempt = 0; attempt < 6; attempt++) {
       await Future.delayed(const Duration(milliseconds: 250));
@@ -519,14 +513,11 @@ class YouTubeWebViewController extends OmniPlaybackController {
   set volume(double value) {
     if (isDisposed) return;
     final clamped = value.isNaN ? 0.0 : value.clamp(0.0, 1.0).toDouble();
-    if (kIsWeb || Platform.isAndroid) {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
       _evaluate('player.setVolume(${clamped * 100})');
     }
-    // The IFrame boots muted — `'mute': 1` in youtube_webview_player_view.dart,
-    // which the autoplay policy requires — and keeps mute as a flag independent
-    // of the level, so `setVolume` alone leaves the player silent. Reconciling
-    // it here covers every writer at once: initial settings, the volume slider
-    // and GlobalVolumeSynchronizer all route through this setter.
+    // The IFrame boots muted and keeps mute as a flag apart from the level, so setVolume
+    // alone leaves it silent. Reconciling here covers every writer: settings, slider, synchronizer.
     _evaluate(clamped > 0 ? 'player.unMute()' : 'player.mute()');
     _volume = clamped;
     notifyListeners();

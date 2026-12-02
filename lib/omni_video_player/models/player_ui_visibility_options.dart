@@ -169,8 +169,10 @@ class PlayerUIVisibilityOptions {
   final bool enableZoom;
 
   /// How the video fills the box, like [BoxFit] (default [BoxFit.contain]).
-  /// [BoxFit.cover] crops embed controls too (YouTube, Vimeo on web). YouTube,
-  /// Vimeo, webm refit once at first frame; YouTube's size is nominal, 1280 px.
+  /// [BoxFit.cover] crops embed controls too (YouTube, Vimeo on web).
+  /// The box refits when the real size arrives: YouTube when its oEmbed size
+  /// comes in (nominal 1280 px until then), webm when the video reports its
+  /// size. Vimeo (native) never refits: it keeps the size it starts with.
   final BoxFit videoFit;
 
   /// Creates a new instance of [PlayerUIVisibilityOptions].

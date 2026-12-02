@@ -3,28 +3,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
 
-/// A Vimeo video player widget using [InAppWebView] for embedding the Vimeo iframe player.
-///
-/// This widget renders a fullscreen Vimeo video using a WebView with support for
-/// playback events such as play, pause, finish, and seek. It also allows you to hook
-/// into WebView lifecycle events.
-///
-/// The video is controlled via a [VimeoController], which wraps the internal
-/// WebView controller to provide video-related functionality.
-///
-/// ---
-///
-/// ### Example usage:
-/// ```dart
-/// VimeoVideoPlayer(
-///   videoId: '123456789',
-///   controller: myVimeoController,
-///   onReady: () => print('Vimeo is ready!'),
-///   onPlay: () => print('Playing...'),
-/// )
-/// ```
-///
-/// > **Note:** [videoId] is required and must not be empty.
+/// Vimeo player embedded in an [InAppWebView]; events (play, pause, finish, seek)
+/// are driven through a [VimeoController]. [videoId] is required and must not be empty.
 class VimeoPlayerView extends StatelessWidget {
   /// Creates a [VimeoPlayerView] instance.
   ///
@@ -90,10 +70,7 @@ class VimeoPlayerView extends StatelessWidget {
     );
   }
 
-  /// Generates the HTML content embedding the Vimeo iframe player.
-  ///
-  /// This HTML defines styling and JavaScript event listeners to communicate
-  /// player events back to the Flutter side via console logs.
+  /// HTML embedding the Vimeo iframe, with JS listeners reporting events to Flutter via console logs.
   String _buildHtmlContent() {
     return '''
     <!DOCTYPE html>
@@ -173,8 +150,7 @@ class VimeoPlayerView extends StatelessWidget {
 
   /// Handles playback-related events received from the embedded Vimeo player.
   void _manageVimeoPlayerEvent(String event) {
-    // Real playback position from the `timeupdate` event (A2): drives the
-    // position instead of a wall-clock estimate.
+    // Real playback position from the `timeupdate` event, not a wall-clock estimate.
     if (event.startsWith('onTime:')) {
       final seconds = double.tryParse(event.substring('onTime:'.length));
       if (seconds != null) controller.updatePositionFromPlayer(seconds);

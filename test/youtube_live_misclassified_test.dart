@@ -12,11 +12,8 @@ VideoPlayerConfiguration _config() => VideoPlayerConfiguration(
   ),
 );
 
-/// Un controller YouTube il cui lato JS non risponde mai con una durata, che è
-/// esattamente ciò che fa `getDuration()` su uno stream live.
-///
-/// I metodi sovrascritti sono solo quelli che l'inizializzazione chiama e che
-/// senza WebView non avrebbero nessuno con cui parlare.
+/// Controller YouTube il cui lato JS non risponde mai con una durata, come fa `getDuration()` sui live.
+/// Sovrascrive solo i metodi che l'inizializzazione chiama.
 class _NoDurationController extends YouTubeWebViewController {
   /// Risposta di `getDuration` e JSON di `getVideoData`, cambiabili dal test.
   String durationAnswer = '0';
@@ -75,9 +72,7 @@ void main() {
 
       await handler.handleStateChange(-1);
 
-      // Prima della fix il polling di getDuration() usciva con un `return`
-      // lasciando isReady a false, e il "later state change will retry" non
-      // arrivava mai: il player restava sullo spinner per sempre.
+      // A live stream with no duration still becomes ready, not stuck on the spinner.
       expect(controller.isReady, isTrue);
       expect(controller.isLive, isTrue);
     },

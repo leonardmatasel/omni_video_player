@@ -1,63 +1,75 @@
-import 'package:example/tabs/asset_link.dart';
-import 'package:example/tabs/file_video.dart';
-import 'package:example/tabs/m3u8_network_link.dart';
-import 'package:example/tabs/network_link.dart';
-import 'package:example/tabs/overlay_video.dart';
-import 'package:example/tabs/playlist.dart';
-import 'package:example/tabs/video_fit.dart';
-import 'package:example/tabs/vimeo.dart';
-import 'package:example/tabs/webm_network_link.dart';
-import 'package:example/tabs/yt.dart';
-import 'package:example/tabs/yt_live.dart';
-import 'package:example/tabs/yt_web.dart';
+import 'dart:async';
+
+import 'package:example/choices.dart';
+import 'package:example/choices_store.dart';
+import 'package:example/configurator_page.dart';
+import 'package:example/strings/strings.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = ChoicesStore();
+  final choices = await store.loadChoices();
+  final language = resolveLanguage(
+    saved: await store.loadLanguage(),
+    system: WidgetsBinding.instance.platformDispatcher.locale,
+  );
   runApp(
-    MaterialApp(
-      home: DefaultTabController(
-        length: 12,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Omni Video Players'),
-            bottom: const TabBar(
-              padding: EdgeInsets.zero,
-              tabAlignment: TabAlignment.center,
-              isScrollable: true,
-              tabs: [
-                Tab(text: 'YT'),
-                Tab(text: 'YT Live'),
-                Tab(text: 'YT WebView'),
-                Tab(text: 'Vimeo'),
-                Tab(text: 'Network Link'),
-                Tab(text: 'm3u8 Network Link'),
-                Tab(text: 'WEBM Network Link'),
-                Tab(text: 'Asset Link'),
-                Tab(text: 'File video'),
-                Tab(text: 'Playlist'),
-                Tab(text: 'Overlay'),
-                Tab(text: 'Fit'),
-              ],
-            ),
-          ),
-          body: const TabBarView(
-            children: [
-              YT(),
-              YTLive(),
-              YTWeb(),
-              Vimeo(),
-              NetworkLink(),
-              M3u8NetworkLink(),
-              WebmNetworkLink(),
-              AssetLink(),
-              FileVideo(),
-              Playlist(),
-              OverlayVideo(),
-              VideoFit(),
-            ],
-          ),
-        ),
+    ConfiguratorApp(store: store, initialChoices: choices, language: language),
+  );
+}
+
+/// The first of [saved] and [system] the app has, English otherwise.
+String resolveLanguage({String? saved, required Locale system}) => [
+  ?saved,
+  system.languageCode,
+].firstWhere(Strings.all.containsKey, orElse: () => 'en');
+
+/// The language sits above the page: [MaterialApp] turns it into the locale.
+class ConfiguratorApp extends StatefulWidget {
+  const ConfiguratorApp({
+    super.key,
+    required this.store,
+    required this.language,
+    this.initialChoices = const Choices(),
+    this.playerBuilder = defaultPlayer,
+  });
+
+  final ChoicesStore store;
+
+  /// The language code at start, one of [Strings.all].
+  final String language;
+  final Choices initialChoices;
+  final PlayerBuilder playerBuilder;
+
+  @override
+  State<ConfiguratorApp> createState() => _ConfiguratorAppState();
+}
+
+class _ConfiguratorAppState extends State<ConfiguratorApp> {
+  late String _language = widget.language;
+
+  void _changeLanguage(String code) {
+    setState(() => _language = code);
+    unawaited(widget.store.saveLanguage(code));
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF00BCD4),
+        brightness: Brightness.dark,
       ),
+    ),
+    locale: Locale(_language),
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: [for (final code in Strings.all.keys) Locale(code)],
+    home: ConfiguratorPage(
+      store: widget.store,
+      initialChoices: widget.initialChoices,
+      playerBuilder: widget.playerBuilder,
+      onLanguageChanged: _changeLanguage,
     ),
   );
 }

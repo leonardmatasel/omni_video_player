@@ -1,13 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 
-/// A static, non-interactive image preview for a video player.
-///
-/// [VideoPlayerThumbnail] shows a thumbnail image using the provided
-/// [ImageProvider]. It does not respond to playback state changes and is wrapped
-/// in an [IgnorePointer], so it won’t handle any user interactions.
-///
-/// This widget is typically displayed before the video starts playing.
+/// Static, non-interactive image preview shown before the video starts.
+/// Wrapped in an [IgnorePointer]; it does not react to playback state.
 class VideoPlayerThumbnail extends StatelessWidget {
   /// Creates a thumbnail preview for the video player.
   const VideoPlayerThumbnail({

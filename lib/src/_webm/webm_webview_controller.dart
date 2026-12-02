@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
@@ -29,7 +30,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   bool _isBuffering = false;
   bool _isFullyVisible = false;
 
-  /// Failsafe so a dropped `seeked` event can't leave the seek stuck. (B4)
+  /// Failsafe so a dropped `seeked` event can't leave the seek stuck.
   Timer? _seekFallbackTimer;
 
   double _volume = 1.0;
@@ -138,7 +139,6 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     super.dispose();
   }
 
-  // Helper per eseguire JS
   Future<void> _evaluate(String js) async {
     if (_webViewController == null || isDisposed) return;
     try {
@@ -181,11 +181,10 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   @override
   set isSeeking(bool value) {
     if (isDisposed) return;
+    final bool ended = _isSeeking && !value;
     _isSeeking = value;
-    if (!value) {
-      _seekFallbackTimer?.cancel();
-      callbacks.onSeekEnd?.call(currentPosition);
-    }
+    if (!value) _seekFallbackTimer?.cancel();
+    if (ended) callbacks.onSeekEnd?.call(currentPosition);
     notifyListeners();
   }
 
@@ -305,7 +304,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   /// so seeking is disabled there (the UI hides the seek bar / skip gestures).
   /// Created only on iOS today: the seek branch serves other platforms.
   @override
-  bool get supportsSeek => !Platform.isIOS;
+  bool get supportsSeek => defaultTargetPlatform != TargetPlatform.iOS;
 
   @override
   Future<void> seekTo(
@@ -316,8 +315,8 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     // decoder, so never issue one — belt-and-suspenders with the disabled UI.
     if (!supportsSeek) return;
 
-    // Clamp instead of bailing out (B5): the old `else` branch left [isSeeking]
-    // stuck true and the optimistic [currentPosition] could exceed duration.
+    // Clamp: a target past the end seeks to the end, so [currentPosition]
+    // never exceeds [duration].
     if (duration > Duration.zero && position > duration) {
       position = duration;
     }
@@ -334,7 +333,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     currentPosition = position;
 
     // Failsafe: if the 'seeked' event never arrives, complete the seek anyway
-    // so controls don't stay frozen. Cancelled by the isSeeking setter. (B4)
+    // so controls don't stay frozen. Cancelled by the isSeeking setter.
     if (isSeeking) {
       _seekFallbackTimer?.cancel();
       _seekFallbackTimer = Timer(const Duration(seconds: 3), () {
@@ -369,6 +368,8 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     }
   }
 
+  /// On iOS WebM, replay reloads the element instead of seeking,
+  /// so onSeekEnd does not fire.
   @override
   Future<void> replay({bool useGlobalController = true}) async {
     // Where seeking is unsupported (WebM on iOS), seekTo(0) is a no-op, so
@@ -423,7 +424,8 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   String? get videoId => null; // Non c'è ID specifico come su YT
 
   @override
-  VideoSourceType get videoSourceType => VideoSourceType.network;
+  VideoSourceType get videoSourceType =>
+      isFile ? VideoSourceType.file : VideoSourceType.network;
 
   @override
   Uri? get videoUrl => Uri.tryParse(videoUrlStr);

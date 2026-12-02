@@ -13,7 +13,9 @@ class OverlayButtonWrapper extends StatefulWidget {
     this.followerAnchor = Alignment.bottomCenter,
   });
 
-  /// Builds the button; [focusNode] gets the focus back when the panel closes.
+  /// Builds the button. When the panel closes, [focusNode] takes the focus
+  /// back if it was opened with the screen reader; otherwise focus returns to
+  /// where it was before opening.
   final Widget Function(
     VoidCallback toggleOverlay,
     bool expanded,

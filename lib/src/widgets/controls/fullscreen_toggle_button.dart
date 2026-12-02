@@ -3,14 +3,8 @@ import 'package:omni_video_player/omni_video_player/controllers/omni_playback_co
 import 'package:omni_video_player/omni_video_player/theme/omni_video_player_theme.dart';
 import 'package:omni_video_player/src/widgets/controls/video_control_icon_button.dart';
 
-/// A button to toggle full-screen mode for a video player.
-///
-/// [FullscreenToggleButton] switches between full-screen and normal modes
-/// using a [OmniPlaybackController]. It updates the icon based on the current state
-/// and navigates to the provided [fullscreenPageBuilder] when entering full-screen.
-///
-/// The [onFullscreenToggled] callback is called with `true` when entering full-screen
-/// and `false` when exiting.
+/// Toggles fullscreen via [OmniPlaybackController]; the icon follows its state.
+/// Entering opens [fullscreenPageBuilder]; [onFullscreenToggled] gets `true` on enter, `false` on exit.
 class FullscreenToggleButton extends StatefulWidget {
   /// Creates a fullscreen toggle button.
   const FullscreenToggleButton({

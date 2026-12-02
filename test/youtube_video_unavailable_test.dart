@@ -276,7 +276,7 @@ void main() {
         find.text(const VideoPlayerLabelTheme().videoUnavailableMessage),
         findsOneWidget,
       );
-      // androidVr e client di default, una volta sola: niente retry ne' WebView.
+      // VISIONOS e client di default, una volta sola: niente retry ne' WebView.
       expect(yt.manifestCalls, 2);
       expect((key.currentState! as _CountingInitializerState).refreshes, 0);
     },

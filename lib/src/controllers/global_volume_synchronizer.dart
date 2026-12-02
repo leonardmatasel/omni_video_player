@@ -2,24 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 
-/// A widget that synchronizes a video player's volume
-/// with the global volume state managed by [GlobalPlaybackController].
-///
-/// ### Purpose:
-/// Keeps the volume of a specific [OmniPlaybackController]
-/// in sync with a globally shared volume level (mute/unmute sync).
-///
-/// ### Notes:
-/// - Works automatically with the global singleton instance of [GlobalPlaybackController].
-/// - No Provider or external setup is required.
+/// Keeps an [OmniPlaybackController]'s volume in sync with the global volume of
+/// [GlobalPlaybackController] (mute/unmute). Works on the singleton; no setup needed.
 class GlobalVolumeSynchronizer extends StatefulWidget {
   final Widget child;
   final OmniPlaybackController controller;
 
-  /// Whether the caller asked for a specific initial volume.
-  ///
-  /// When `true` the initial sync is skipped: the requested volume survives, and
-  /// only later changes to the shared volume are followed.
+  /// Whether the caller asked for a specific initial volume: when `true` the initial
+  /// sync is skipped, so it survives, and later shared-volume changes are still followed.
   final bool preserveInitialVolume;
 
   const GlobalVolumeSynchronizer({
@@ -37,6 +27,7 @@ class GlobalVolumeSynchronizer extends StatefulWidget {
 class _GlobalVolumeSynchronizerState extends State<GlobalVolumeSynchronizer> {
   late final GlobalPlaybackController _globalPlaybackController;
   VoidCallback? _listener;
+  double? _lastVolume;
 
   @override
   void initState() {
@@ -57,17 +48,22 @@ class _GlobalVolumeSynchronizerState extends State<GlobalVolumeSynchronizer> {
   Widget build(BuildContext context) => widget.child;
 
   void _initGlobalVolumeSync() {
+    // Applies the shared volume only when it changed: other notifications
+    // (e.g. play) must not overwrite a volume the player set on its own.
     _listener = () {
-      if (!widget.controller.isDisposed) {
-        widget.controller.volume = _globalPlaybackController.currentVolume;
-      }
+      final volume = _globalPlaybackController.currentVolume;
+      if (volume == _lastVolume) return;
+      _lastVolume = volume;
+      if (!widget.controller.isDisposed) widget.controller.volume = volume;
     };
 
-    // Initial sync — skipped when the caller asked for a volume: this push used
-    // to throw away `initialVolume` one frame after creation.
-    if (!widget.preserveInitialVolume) _listener!();
+    // Initial sync, skipped when the caller asked for a volume.
+    if (widget.preserveInitialVolume) {
+      _lastVolume = _globalPlaybackController.currentVolume;
+    } else {
+      _listener!();
+    }
 
-    // Listen for future updates
     _globalPlaybackController.addListener(_listener!);
   }
 

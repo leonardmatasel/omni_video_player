@@ -17,8 +17,8 @@ class PlaylistConfiguration {
   /// current one finishes (no countdown UI). Defaults to false (manual only).
   final bool autoAdvance;
 
-  /// When true, previous/next wrap around the ends (repeat-all) and the
-  /// navigation buttons never disable. Defaults to false.
+  /// When true, previous/next wrap around the ends (repeat-all). With more than
+  /// one video the buttons never disable; with one, they stay disabled. Defaults to false.
   final bool loop;
 
   const PlaylistConfiguration({

@@ -3,11 +3,8 @@ import 'package:omni_video_player/omni_video_player/controllers/omni_playback_co
 import 'package:omni_video_player/src/widgets/bottom_control_bar/seek_bar.dart';
 import 'package:omni_video_player/src/widgets/indicators/live_status_indicator.dart';
 
-/// A widget that displays the seek bar and playback timing information
-/// for a video, with support for both live and non-live streams.
-///
-/// [VideoSeekBar] automatically switches between a seekable progress bar
-/// and a live status indicator depending on the stream type and player state.
+/// Seek bar and timing for a video. Switches to a live status indicator for live
+/// streams, where seeking is not meaningful.
 class VideoSeekBar extends StatelessWidget {
   /// Creates a video progress bar.
   const VideoSeekBar({

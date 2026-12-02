@@ -1,21 +1,21 @@
 # CLAUDE.md — omni_video_player
 
 Pacchetto Flutter **singolo** (non monorepo) pubblicato su pub.dev.
-Niente codegen, niente l10n, niente script di workspace: `flutter analyze` +
-`flutter test` sono l'unico gate.
+Niente codegen, niente l10n, niente script di workspace: `fvm flutter analyze` +
+`fvm flutter test` sono l'unico gate.
 
 ## Comandi
 
 ```bash
-flutter pub get
-flutter analyze
-flutter test
-cd example && flutter run   # verifica a mano su device/emulatore
+fvm flutter pub get
+fvm flutter analyze
+fvm flutter test
+cd example && fvm flutter run   # verifica a mano su device/emulatore
 ```
 
-Flutter **non** è pinnato nel repo (nessun `.fvmrc`): si usa `flutter` nudo, che
-qui risolve alla default di FVM. Non usare `fvm flutter`.
-Vincoli del `pubspec.yaml`: Dart `>=3.10.0`, Flutter `>=3.38.0`.
+Flutter è pinnato nel repo con `.fvmrc` (3.50.1): si usa `fvm flutter` / `fvm dart`,
+come il gate (`docs/agents/gate`). Il `flutter` nudo non basta per l'example.
+Vincoli del `pubspec.yaml`: Dart `>=3.13.0`, Flutter `>=3.47.0`.
 Platform supportate: android, ios, web — il playback ha rami per-piattaforma
 (WebView vs `video_player`), quindi ogni decisione va qualificata per piattaforma.
 
@@ -47,7 +47,7 @@ chiedere **solo** in questi casi, che sono tutti quelli previsti:
   due decisioni già prese che si contraddicono;
 - un'azione distruttiva, o che esce dal repo e dalla mia macchina (release inclusa).
 
-Tutto il resto parte in automatico: verifiche (`flutter analyze`, `flutter test`),
+Tutto il resto parte in automatico: verifiche (`fvm flutter analyze`, `fvm flutter test`),
 scrittura di file in `.scratch/` e `docs/superpowers/`, letture del codice e delle
 dipendenze.
 
@@ -92,7 +92,7 @@ Regole valide per tutta la catena, non negoziabili:
 - Di conseguenza il diff per le review è il **working tree**: `git diff` quando sono
   su `main`, `git diff main` quando sto su un branch. **Non** `main...HEAD`, non la
   coppia BASE_SHA/HEAD_SHA.
-- Chiusura della catena: `flutter analyze` + `flutter test` verdi, poi stop e riepilogo.
+- Chiusura della catena: `fvm flutter analyze` + `fvm flutter test` verdi, poi stop e riepilogo.
   Quello che il test non copre (playback reale, fullscreen, web) lo verifico io sul
   device o su `example/`: dimmi cosa guardare, non dare per verde ciò che non è girato.
 - Sempre alla chiusura, prima del riepilogo: rileggi le Decisions-so-far della mappa

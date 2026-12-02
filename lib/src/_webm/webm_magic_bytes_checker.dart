@@ -18,10 +18,8 @@ class WebmMagicBytesChecker {
     String url, {
     Map<String, String>? httpHeaders,
   }) async {
-    // Fast path: decide from the URL extension with no network round-trip.
-    // `uri.path` excludes the query string, so tokens like `?sig=...` don't
-    // defeat the check. Only sniff the magic bytes when the extension is
-    // inconclusive (e.g. an extensionless streaming URL).
+    // Decide from the URL extension first, with no network round-trip. `uri.path`
+    // ignores `?sig=...`-style queries; sniff the bytes only when that is inconclusive.
     final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
     if (path.endsWith('.webm') || path.endsWith('.mkv')) return true;
     if (path.endsWith('.mp4') ||

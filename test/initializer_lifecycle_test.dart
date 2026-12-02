@@ -92,4 +92,20 @@ void main() {
     expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
     await _drainWatchdog(tester);
   });
+
+  testWidgets('refresh that outlives its widget does not call setState', (
+    tester,
+  ) async {
+    final key = GlobalKey<OmniVideoPlayerInitializerState>();
+    await tester.pumpWidget(_app(key: key));
+    await tester.pump();
+
+    final refresh = key.currentState!.refresh();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.takeException(), isNull);
+    expect(await refresh, isFalse);
+    await _drainWatchdog(tester);
+  });
 }

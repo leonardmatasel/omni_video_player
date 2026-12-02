@@ -1,23 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/src/utils/accessibility/reduce_motion.dart';
 
-/// A reusable widget that smoothly transitions its child's visibility using opacity.
-///
-/// When [visible] is `true`, the child fades in and remains interactive.
-/// When [visible] is `false`, the child fades out and becomes non-interactive,
-/// meaning it does not respond to gestures.
-///
-/// This widget is ideal for toggling UI layers such as playback controls,
-/// toolbars, or overlay elements that should disappear smoothly.
-///
-/// Example:
-/// ```dart
-/// FadeVisibility(
-///   visible: controller.isControlsVisible,
-///   duration: const Duration(milliseconds: 300),
-///   child: ControlsBar(),
-/// )
-/// ```
+/// Fades its child in and out by opacity. When hidden the child is non-interactive,
+/// so it does not receive gestures. Use for controls, toolbars and overlays.
 class AnimatedFadeVisibility extends StatelessWidget {
   /// Whether the [child] should be visible and interactive.
   final bool visible;

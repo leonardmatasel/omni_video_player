@@ -43,9 +43,12 @@ class PlaybackSpeedMenuButton extends StatelessWidget {
           shrinkWrap: true,
           children: speedList.map((speed) {
             final isSelected = speed == currentSpeed;
+            // Speed not in the list: the first item takes the focus.
+            final focusFirst =
+                !speedList.contains(currentSpeed) && speed == speedList.first;
             return Accessible.clickable(
               selected: isSelected,
-              autofocus: isSelected,
+              autofocus: isSelected || focusFirst,
               onTap: () {
                 onSpeedSelected(speed);
                 dismissOverlay();

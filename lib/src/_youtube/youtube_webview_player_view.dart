@@ -156,10 +156,8 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
           initialSettings: InAppWebViewSettings(
             mediaPlaybackRequiresUserGesture: false,
             allowsInlineMediaPlayback: true,
-            // Keep texture-based composition (not hybrid): hybrid composition
-            // composites the WebView in the native view hierarchy, and with the
-            // Flutter controls overlaid on top it forces per-frame texture copies
-            // that make YouTube playback stutter.
+            // Texture-based composition, not hybrid: hybrid forces per-frame copies
+            // under the overlaid Flutter controls, which makes YouTube playback stutter.
             useHybridComposition: false,
             useWideViewPort: false,
             transparentBackground: false,

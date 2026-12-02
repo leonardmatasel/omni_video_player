@@ -93,12 +93,10 @@ void main() {
     },
   );
 
-  test('on Android a replay rebuilds on the current quality and puts the '
-      'separate audio back at zero', () async {
+  test('on Android a replay rebuilds on the current quality', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     final controller = await GenericPlaybackController.create(
       videoUrl: Uri.parse('https://example.com/720'),
-      audioUrl: Uri.parse('https://example.com/audio'),
       dataSource: null,
       file: null,
       initialPlaybackSpeed: null,
@@ -112,17 +110,14 @@ void main() {
       currentVideoQuality: OmniVideoQuality.high720,
     );
     addTearDown(controller.dispose);
-    final audio = controller.audioController!;
 
     await controller.switchQuality(OmniVideoQuality.medium360);
     await controller.seekTo(const Duration(seconds: 10));
-    expect(audio.value.position, isNot(Duration.zero));
 
     await controller.replay(useGlobalController: false);
 
     // The replay rebuilds from the quality on screen, not the first one.
     expect(controller.videoController.dataSource, 'https://example.com/360');
-    expect(audio.value.position, Duration.zero);
   });
 
   test('on Android a rebuild that fails keeps the old player and closes the '

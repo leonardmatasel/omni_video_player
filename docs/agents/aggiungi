@@ -3,5 +3,6 @@
 # Lo lancia ralph-implement fuori dal recinto, per la riga `Dipendenze` di un ticket.
 set -eu
 [ $# -eq 2 ] || { echo "uso: aggiungi <cartella> [dev:]<pacchetto>@<versione>" >&2; exit 2; }
+case "$1" in .|example) ;; *) echo "cartella non ammessa: $1 (solo . o example)" >&2; exit 2;; esac
 cd "$(git rev-parse --show-toplevel)/$1"
 exec fvm flutter pub add "${2%@*}:^${2##*@}"

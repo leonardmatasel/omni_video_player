@@ -43,6 +43,7 @@ class _Controller extends WebmVideoWebViewController {
     this.ready = true,
     this.live = false,
     this.knownDuration = true,
+    this.speed = 1.0,
     super.duration = const Duration(seconds: 10),
   }) : super(
          isLive: false,
@@ -125,8 +126,9 @@ class _Controller extends WebmVideoWebViewController {
     notifyListeners();
   }
 
+  final double speed;
   @override
-  double get playbackSpeed => 1.0;
+  double get playbackSpeed => speed;
   @override
   List<OmniVideoQuality>? get availableVideoQualities => const [
     OmniVideoQuality.medium360,
@@ -1265,6 +1267,15 @@ void main() {
         expect(await press(tester, c, LogicalKeyboardKey.enter), [
           'quality 360p',
         ]);
+      });
+
+      testWidgets('a speed outside the list puts the focus on the first item', (
+        tester,
+      ) async {
+        await pumpFocused(tester, _Controller(speed: 0.75));
+
+        await open(tester, _icons.playbackSpeedButton);
+        expect(focused(tester, find.text('0.5x')), isTrue);
       });
 
       testWidgets('Esc closes the menu and focus goes back to its button', (

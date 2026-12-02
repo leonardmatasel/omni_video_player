@@ -33,17 +33,9 @@ dependencies:
 
   omni_video_player:
     path: ./..
-  android_intent_plus: ^5.3.0
-  url_launcher: ^6.3.1
-  flutter_launcher_icons: ^0.14.4
-  cupertino_icons: ^1.0.8
-  file_picker: ^10.3.2
+  file_picker: ^13.4.1
   material_ui: ^1.12.0
-
-flutter_icons:
-  android: true
-  ios: true
-  image_path: "assets/logo_square.png"
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -55,7 +47,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
-  flutter_native_splash: ^2.4.7
+  shared_preferences_platform_interface: ^2.4.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -70,7 +62,6 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-     - assets/sample.mp4
      - assets/portrait_9x16.mp4
   #   - images/a_dot_ham.jpeg
 

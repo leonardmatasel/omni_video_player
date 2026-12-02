@@ -24,14 +24,8 @@ Widget Function(BuildContext) fullscreenPageBuilder(
       ),
     );
 
-/// A full-screen video player widget that:
-/// - Once grown, locks the orientation to the video and hides the system bars.
-/// - Gives both back before shrinking.
-/// - Displays video content with interactive controls.
-///
-/// Works with [OmniPlaybackController] to control playback,
-/// [VideoPlayerConfiguration] for settings, and
-/// [VideoPlayerCallbacks] to handle playback events.
+/// Full-screen player: locks orientation and hides system bars once grown,
+/// and gives both back before shrinking. Controlled via [OmniPlaybackController].
 class OmniVideoPlayerFullscreen extends StatefulWidget {
   final OmniPlaybackController controller;
   final VideoPlayerConfiguration configuration;

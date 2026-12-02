@@ -63,7 +63,7 @@ void main() {
         ..hasStarted = true
         ..currentPosition = const Duration(milliseconds: 1000);
 
-      // Prima del fix questo era true su Generic: 1s troncato >= 1s troncato.
+      // Truncated 1s equals truncated 1s: not finished before the end.
       expect(c.isFinished, isFalse);
     });
 
@@ -181,21 +181,16 @@ void main() {
         ..hasStarted = true
         ..currentPosition = Duration.zero;
 
-      // GitHub #84: il Ready handler chiama play() prima che il poll risolva,
-      // quindi hasStarted è true mentre la durata è ancora il segnaposto da 1s.
-      // Con la tolleranza di un secondo la soglia diventa zero, e il player
-      // risultava finito a posizione zero: pulsante replay al posto di play, e
-      // nessun tap capace di far partire la riproduzione.
+      // GitHub #84: play() gira finché il poll della durata non risolve: resta il segnaposto da 1s.
+      // Una tolleranza di un secondo lo darebbe finito a zero.
       expect(c.isFinished, isFalse);
     });
 
     test('un video da 3 secondi finisce comunque', () {
       final c = _youtube()..hasStarted = true;
 
-      // L'handler memorizza getDuration() - 2, quindi un video reale da 3s
-      // misura esattamente un secondo: indistinguibile per valore dal
-      // segnaposto, e il motivo per cui la durata nota è un flag e non un
-      // confronto.
+      // L'handler memorizza getDuration() - 2: un video reale da 3s misura un secondo,
+      // come il segnaposto. Per questo la durata nota è un flag, non un confronto.
       c.duration = const Duration(seconds: 1);
       c.currentPosition = const Duration(seconds: 1);
 
@@ -221,8 +216,7 @@ void main() {
       c.duration = _subSecond; // è la strada che percorre l'evento JS
       c.currentPosition = const Duration(milliseconds: 900);
 
-      // Prima del fix: duration > 1s era falso, quindi il video da 0.966s non
-      // risultava mai finito su iOS.
+      // A 0.966s video counts as finished even though its duration is under 1s.
       expect(c.isFinished, isTrue);
     });
 

@@ -2,19 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player/controllers/omni_playback_controller.dart';
 import 'package:omni_video_player/src/_core/utils/omni_video_fit.dart';
 
-/// A widget that displays a video player and adapts its aspect ratio
-/// based on the video's rotation.
-///
-/// This widget ensures that the video is correctly displayed regardless
-/// of its orientation (portrait or landscape) by adjusting the aspect ratio
-/// dynamically according to the rotation angle.
-///
-/// The `rotationCorrection` value indicates the video's rotation angle in degrees:
-/// - 90 or 270 means the video is in portrait orientation.
-/// - 0 or 180 means the video is in landscape orientation.
-///
-/// The aspect ratio is calculated accordingly to maintain the correct
-/// display proportions.
+/// Displays a video and adapts its aspect ratio to the video's rotation.
+/// `rotationCorrection` in degrees: 90 or 270 is portrait, 0 or 180 is landscape.
 class OmniVideoPlayerViewport extends StatelessWidget {
   /// Controller that manages media playback and provides video properties.
   final OmniPlaybackController controller;

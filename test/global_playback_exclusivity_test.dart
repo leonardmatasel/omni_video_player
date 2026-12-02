@@ -9,12 +9,8 @@ import 'package:omni_video_player/src/widgets/controls/video_play_pause_button.d
 
 import 'support/platform_channel_stubs.dart';
 
-/// Un controller reale che registra play e pause invece di parlare con una
-/// WebView che nei test non esiste.
-///
-/// Estende il controller WebM perché è quello con il costruttore più semplice:
-/// così i quaranta membri dell'interfaccia arrivano gratis e restano da
-/// sovrascrivere solo i due che ci interessa osservare.
+/// Controller reale che registra play e pause invece di parlare con una WebView, che nei test non esiste.
+/// Estende il controller WebM (costruttore più semplice) e sovrascrive solo i due membri osservati.
 class _RecordingController extends WebmVideoWebViewController {
   _RecordingController({required this._volume, super.globalController})
     : super(
@@ -177,8 +173,7 @@ void main() {
 
     await global.requestPlay(silent);
 
-    // Prima del fix `requestPlay` chiamava `unMute()`, rendendo audibile un
-    // player creato di proposito muto.
+    // requestPlay must not unmute a player created muted on purpose.
     expect(silent.volume, 0);
   });
 
@@ -325,12 +320,9 @@ void main() {
   });
 
   test('un cambio di fullscreen ri-valuta il wakelock', () async {
-    // Il tap su fullscreen lo gestisce il singolo controller: senza il
-    // listener registrato in registerController nessuno ri-valuterebbe.
-    // Osservare *quale* decisione prende richiederebbe
-    // WakelockPlusPlatformInterface, dipendenza scartata; senza stub
-    // `WakelockPlus.enable()` fallisce sul canale e `_syncWakelock` logga,
-    // quindi il log è la prova che il predicato è stato ri-eseguito.
+    // Il tap su fullscreen è gestito dal singolo controller, il cui listener in
+    // registerController ri-valuta il predicato. Il fallimento dello stub wakelock
+    // nel log prova che è stato rieseguito.
     final messages = <String>[];
     final originalDebugPrint = debugPrint;
     debugPrint = (String? message, {int? wrapWidth}) {

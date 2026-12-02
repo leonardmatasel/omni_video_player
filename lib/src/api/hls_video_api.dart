@@ -72,10 +72,8 @@ class HlsVideoApi {
     Uri uri, {
     Map<String, String>? httpHeaders,
   }) async {
-    // Fast path: decide from the URL extension with no network round-trip, so a
-    // plain .mp4 (or an obvious .m3u8) starts loading immediately instead of
-    // waiting on a blocking HEAD request. `uri.path` excludes the query string,
-    // so tokens like `?sig=...` don't defeat the check.
+    // Decide from the URL extension first, with no blocking HEAD request. `uri.path`
+    // ignores `?sig=...`-style queries, so tokens don't defeat the check.
     final path = uri.path.toLowerCase();
     if (path.endsWith('.m3u8') || path.endsWith('.m3u')) return true;
     if (path.endsWith('.mp4') ||

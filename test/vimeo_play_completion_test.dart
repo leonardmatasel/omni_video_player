@@ -83,4 +83,24 @@ void main() {
       expect(done, isTrue);
     },
   );
+
+  test(
+    'dispose() completes a play() queued before ready, without running it',
+    () async {
+      final vimeo = _vimeo();
+      final evaluated = <String>[];
+      vimeo.setWebViewController(
+        _FakeWebView((source) async {
+          evaluated.add(source);
+          return null;
+        }),
+      );
+
+      final play = vimeo.play();
+      await vimeo.dispose();
+      await play;
+
+      expect(evaluated, isEmpty);
+    },
+  );
 }

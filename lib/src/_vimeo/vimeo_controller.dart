@@ -35,7 +35,7 @@ class VimeoController extends OmniPlaybackController {
   final Duration duration;
   Timer? _positionTimer;
 
-  /// Failsafe so a dropped `seeked` event can't leave the seek stuck. (B4)
+  /// Failsafe so a dropped `seeked` event can't leave the seek stuck.
   Timer? _seekFallbackTimer;
   @override
   final Size size;
@@ -51,7 +51,9 @@ class VimeoController extends OmniPlaybackController {
   bool _hasError = false;
   final GlobalPlaybackController? _globalController;
   double _previousVolume = 1.0;
-  final List<VoidCallback> _onReadyQueue = [];
+
+  /// Actions waiting for ready. `cancel` completes them unrun when disposed first.
+  final List<({VoidCallback run, VoidCallback cancel})> _onReadyQueue = [];
   GlobalKey<OmniVideoPlayerInitializerState> globalKeyPlayer;
   double _playbackSpeed = 1.0;
 
@@ -61,10 +63,13 @@ class VimeoController extends OmniPlaybackController {
   Future<void> _executeOrQueue(FutureOr<void> Function() action) {
     if (_isReady) return Future.sync(action);
     final done = Completer<void>();
-    _onReadyQueue.add(() {
-      Future.sync(action)
-          .then((_) => done.complete(), onError: done.completeError);
-    });
+    _onReadyQueue.add((
+      run: () {
+        Future.sync(action)
+            .then((_) => done.complete(), onError: done.completeError);
+      },
+      cancel: () => done.complete(),
+    ));
     return done.future;
   }
 
@@ -138,8 +143,8 @@ class VimeoController extends OmniPlaybackController {
   set isReady(bool value) {
     _isReady = value;
     if (value) {
-      for (final action in _onReadyQueue) {
-        action();
+      for (final queued in _onReadyQueue) {
+        queued.run();
       }
       _onReadyQueue.clear();
     }
@@ -179,11 +184,10 @@ class VimeoController extends OmniPlaybackController {
 
   @override
   set isSeeking(bool value) {
+    final bool ended = _isSeeking && !value;
     _isSeeking = value;
-    if (!value) {
-      _seekFallbackTimer?.cancel();
-      callbacks.onSeekEnd?.call(currentPosition);
-    }
+    if (!value) _seekFallbackTimer?.cancel();
+    if (ended) callbacks.onSeekEnd?.call(currentPosition);
     notifyListeners();
   }
 
@@ -244,10 +248,8 @@ class VimeoController extends OmniPlaybackController {
   @override
   set volume(double value) {
     if (isDisposed) return;
-    // Vimeo's player.setVolume() throws "Volume should be a number between 0
-    // and 1." for any out-of-range value. Clamp defensively so a stray value
-    // (e.g. a 0-100 level leaked in from another player via the shared global
-    // volume) can never break the player and spin the onError/refresh loop.
+    // Vimeo's setVolume() throws outside 0..1, and a 0-100 level can leak in from
+    // the shared global volume. Clamp so a stray value can't spin the onError loop.
     final clamped = value.isNaN ? 0.0 : value.clamp(0.0, 1.0).toDouble();
     _volume = clamped;
     _executeOrQueue(() => _evaluate("player.setVolume($clamped);"));
@@ -278,8 +280,7 @@ class VimeoController extends OmniPlaybackController {
     Duration position, {
     skipHasPlaybackStarted = false,
   }) async {
-    // Clamp instead of throwing (B5): a seek past the end used to throw and
-    // leave [isSeeking] stuck true; now it just seeks to the end.
+    // Clamp to the known duration so a seek past the end still completes.
     if (duration > Duration.zero && position > duration) {
       position = duration;
     }
@@ -302,7 +303,7 @@ class VimeoController extends OmniPlaybackController {
     currentPosition = position;
 
     // Failsafe: if the 'seeked' event never arrives, complete the seek anyway
-    // so controls don't stay frozen. Cancelled by the isSeeking setter. (B4)
+    // so controls don't stay frozen. Cancelled by the isSeeking setter.
     if (isSeeking) {
       _seekFallbackTimer?.cancel();
       _seekFallbackTimer = Timer(const Duration(seconds: 3), () {
@@ -362,7 +363,7 @@ class VimeoController extends OmniPlaybackController {
 
         // Only smooth the gaps BETWEEN real `timeupdate` events, scaled by the
         // playback speed. [updatePositionFromPlayer] re-anchors to the real
-        // player position so this estimate can't drift. (A2)
+        // player position so this estimate can't drift.
         final newPosition = _currentPosition + elapsed * _playbackSpeed;
 
         if (newPosition > duration) {
@@ -380,7 +381,7 @@ class VimeoController extends OmniPlaybackController {
 
   /// Anchors [currentPosition] to the real position reported by Vimeo's
   /// `timeupdate` event, correcting any drift from the between-updates
-  /// estimator in [startPositionTimer]. (A2)
+  /// estimator in [startPositionTimer].
   void updatePositionFromPlayer(double seconds) {
     if (_isDisposed) return;
     _lastTickTime = DateTime.now();
@@ -405,6 +406,11 @@ class VimeoController extends OmniPlaybackController {
   @override
   Future<void> dispose() async {
     _isDisposed = true;
+    // Queued actions never run on a disposed player; their futures still complete.
+    for (final queued in _onReadyQueue) {
+      queued.cancel();
+    }
+    _onReadyQueue.clear();
     _globalController?.unregisterController(this);
     _positionTimer?.cancel();
     _seekFallbackTimer?.cancel();

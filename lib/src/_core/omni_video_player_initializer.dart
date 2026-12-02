@@ -25,12 +25,7 @@ import '../_vimeo/model/vimeo_video_info.dart';
 import 'package:omni_video_player/src/widgets/indicators/loader_indicator.dart';
 
 /// Initializes and builds an [OmniPlaybackController] and player UI.
-///
-/// Handles:
-/// - Async setup of video sources (YouTube, Vimeo, etc.)
-/// - Thumbnail loading
-/// - Error handling and auto-retry
-/// - Volume sync across multiple players (optional)
+/// Handles async source setup, thumbnails, error auto-retry and optional volume sync.
 class OmniVideoPlayerInitializer extends StatefulWidget {
   const OmniVideoPlayerInitializer({
     super.key,
@@ -100,17 +95,15 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   /// flight (the controller keeps notifying `hasError` until it is replaced).
   bool _recovering = false;
 
-  /// Position where the last playback error happened. The retry budget is
-  /// restored only once playback advances well past it (proof the source now
-  /// serves that region), so a server that fails every seek can't reset the
-  /// budget on the brief ready→error flicker and loop forever.
+  /// Position of the last playback error. The retry budget is restored only after
+  /// playback advances well past it, so a source failing every seek can't loop forever.
   Duration _lastErrorPosition = Duration.zero;
 
   /// True while the controller has been released because the player scrolled
   /// out of view; it re-initializes when it returns on screen.
   bool _releasedOffView = false;
 
-  /// Cancelable failsafe timer (A5): fires [refresh] if the controller never
+  /// Cancelable failsafe timer: fires [refresh] if the controller never
   /// becomes ready. Cancelled once it is ready, on reset, and on dispose so it
   /// can't fire against a stale controller.
   Timer? _readyTimeoutTimer;
@@ -123,32 +116,24 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   static const Duration _retryDelay = Duration(milliseconds: 250);
   static const Duration _readyTimeout = Duration(seconds: 30);
 
-  /// Shorter readiness watchdog for iframe/WebView-backed sources (YouTube
-  /// WebView, Vimeo, WebM): their load can silently stall on a transient
-  /// SSL/network blip with no error event, so retry the load sooner instead of
-  /// sitting on the loader for 30s. Native sources are already ready when the
-  /// timer is armed (initialize() is awaited), so this never fires for them.
-  static const Duration _webViewReadyTimeout = Duration(seconds: 15);
+  /// Readiness watchdog for remote sources: YouTube, Vimeo and network links
+  /// (WebM on iOS included), whose load can stall silently on a network blip.
+  static const Duration _remoteReadyTimeout = Duration(seconds: 15);
 
   Duration get _readyTimeoutForSource {
     switch (_sourceConfig.videoSourceType) {
       case VideoSourceType.youtube:
       case VideoSourceType.vimeo:
       case VideoSourceType.network:
-        return _webViewReadyTimeout;
+        return _remoteReadyTimeout;
       case VideoSourceType.asset:
       case VideoSourceType.file:
         return _readyTimeout;
     }
   }
 
-  /// How far playback must advance past [_lastErrorPosition] before the retry
-  /// budget is restored. Deliberately generous: a chronically-failing stream
-  /// (errors every few seconds) would otherwise play just past a small
-  /// threshold, refund the budget, error, recover… forever. Requiring sustained
-  /// playback means a single transient blip still refunds (plays on fine) while
-  /// a stream that can't hold 10s exhausts the budget and stops at the error
-  /// view instead of churning re-inits.
+  /// How far playback must advance past [_lastErrorPosition] to restore the retry budget.
+  /// Deliberately generous: a stream failing every few seconds must not refund it.
   static const Duration _healthyProgress = Duration(seconds: 10);
 
   // 🧩 INIT
@@ -165,8 +150,11 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     final thumbnail = widget.configuration.customPlayerWidgets.thumbnail;
     if (thumbnail == null || _thumbnailStream != null) return;
 
-    _thumbnailStream = thumbnail.resolve(createLocalImageConfiguration(context))
-      ..addListener(_thumbnailListener);
+    // Assigned before addListener: a cached image calls back synchronously.
+    _thumbnailStream = thumbnail.resolve(
+      createLocalImageConfiguration(context),
+    );
+    _thumbnailStream!.addListener(_thumbnailListener);
   }
 
   void _onThumbnailResolved(ImageInfo info, bool _) {
@@ -177,12 +165,8 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     if (mounted) setState(() => _thumbnailRatio = ratio);
   }
 
-  /// A release from outside (see [GlobalPlaybackController.releaseAllResources])
-  /// disposes our controller, and a disposed controller notifies nobody: this
-  /// is the only way the recovery path in [build] gets to run.
-  ///
-  /// An initialization in flight is left alone: it publishes its own state when
-  /// it lands, and that state is a live controller.
+  /// A release from outside disposes our controller silently, so this is the only
+  /// way recovery in [build] runs. An init in flight is left alone: it publishes its own state.
   void _onGlobalControllerChanged() {
     if (!mounted || _isLoading) return;
     if (_controller?.isDisposed ?? false) setState(() {});
@@ -198,6 +182,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     }
 
     await Future.delayed(_retryDelay);
+    if (!mounted) return false;
     debugPrint('Refresh attempt #${_errorRetryCount + 1}');
 
     setState(() {
@@ -255,8 +240,7 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
               }
             })
             // The thumbnail is a best-effort placeholder: a fetch failure must
-            // not surface as an unhandled async error (it used to be inside the
-            // init try/catch).
+            // not surface as an unhandled async error.
             .catchError((_) {}),
       );
 
@@ -321,10 +305,8 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   void _startReadyTimeout(OmniPlaybackController controller) {
     _readyTimeoutTimer?.cancel();
     _readyTimeoutTimer = Timer(_readyTimeoutForSource, () {
-      // Only refresh a *truly* stuck load. If playback already advanced, the
-      // player is working even when `isReady` lags (e.g. a WebView whose
-      // getDuration is slow to resolve) — recreating it would kill a playing
-      // video, so leave it be.
+      // Refresh only a truly stuck load. If playback already advanced, recreating
+      // the player would kill a working video, even when `isReady` lags.
       if (mounted &&
           !controller.isReady &&
           controller.currentPosition <= Duration.zero) {
@@ -334,11 +316,8 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   }
 
   // ♻️ PLAYBACK-ERROR RECOVERY
-  /// Reacts to the controller flagging `hasError` *after* a successful init
-  /// (e.g. a source/range error during a seek). The init-time [refresh] retry
-  /// never covered this case, so the error latched and the player was stuck on
-  /// the error view forever. Here we re-initialize at the last position so
-  /// playback resumes where it failed, bounded by [_maxRetries].
+  /// Re-initializes at the last position when the controller flags `hasError` after a
+  /// successful init (e.g. a range error during a seek), bounded by [_maxRetries].
   void _onControllerStateChanged() {
     if (!mounted) return;
     final controller = _controller;
@@ -355,14 +334,12 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
       return;
     }
 
-    // Ready → cancel the failsafe timeout so it can't refresh a healthy player. (A5)
+    // Ready → cancel the failsafe timeout so it can't refresh a healthy player.
     if (controller.isReady) _readyTimeoutTimer?.cancel();
 
-    // Bug 7 (timer-free): restore the retry budgets only once playback has
-    // advanced past where it last failed — real proof the source recovered,
-    // driven by the controller's own notifications (no polling timer). A server
-    // that fails every seek re-inits at the error position and never advances,
-    // so the budget stays spent and [_maxRetries] still bounds the loop.
+    // Restore the retry budgets only once playback advances past the last
+    // failure: proof the source recovered. A server failing every seek never
+    // advances, so [_maxRetries] still bounds the loop.
     if (controller.isReady &&
         !controller.hasError &&
         !_recovering &&
@@ -390,11 +367,8 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
   }
 
   // 📴 OFF-VIEW RELEASE
-  /// Frees the native decoder/heap when the player scrolls fully out of view.
-  /// Nulling the controller unmounts the player subtree, whose
-  /// [OmniVideoPlayerView.dispose] disposes and unregisters it. The player
-  /// re-initializes at the same position when it returns on screen (see
-  /// [build]/[_reinitAfterOffView]) — this path never touches the error budget.
+  /// Frees the native decoder when the player scrolls fully out of view. Re-inits at the
+  /// same position on return ([build]/[_reinitAfterOffView]); the error budget is not touched.
   void releaseForOffView() {
     if (!mounted || _isLoading || _recovering || _releasedOffView) return;
     // Covered by a fullscreen of ours, not scrolled away: releasing here tears
@@ -402,9 +376,12 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
     if (widget.globalController?.hasFullScreenPlayer ?? false) return;
     final controller = _controller;
     if (controller == null || controller.isDisposed) return;
-    // Resume where it left off when the player comes back on screen.
+    // Resume where it left off; a finished video restarts from zero, not
+    // from its end, which would report finished again on return.
     _sourceConfig = _sourceConfig.copyWith(
-      initialPosition: controller.currentPosition,
+      initialPosition: controller.isFinished
+          ? Duration.zero
+          : controller.currentPosition,
     );
     if (!controller.size.isEmpty) _releasedSize = controller.size;
     setState(() {
@@ -416,10 +393,13 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
 
   Future<void> _reinitAfterOffView() async {
     if (!mounted || !_releasedOffView) return;
-    setState(() {
-      _releasedOffView = false;
-      _resetState();
-    });
+    _releasedOffView = false;
+    await _reinit();
+  }
+
+  /// A release is not an error: re-inits without touching [_errorRetryCount].
+  Future<void> _reinit() async {
+    setState(_resetState);
     await _initializePlayer();
   }
 
@@ -469,7 +449,12 @@ class OmniVideoPlayerInitializerState extends State<OmniVideoPlayerInitializer>
             debugPrint(
               'OmniVideoPlayer: Re-initializing disposed/error player on visibility',
             );
-            refresh();
+            // Disposed without an error: released from outside.
+            if (!_hasError && _controller != null) {
+              _reinit();
+            } else {
+              refresh();
+            }
           }
         },
         child: _buildErrorView(theme),

@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import 'progress_bar.dart';
 import '../../../omni_video_player/controllers/omni_playback_controller.dart';
+import '../../controllers/video_playback_controller.dart';
 
 class ProgressBarWithPreview extends StatefulWidget {
   final OmniPlaybackController controller;
@@ -46,8 +48,15 @@ class _ProgressBarWithPreviewState extends State<ProgressBarWithPreview> {
     // The preview decoder is opened only when it can show: a preview needs
     // seeking, and without it the source is never drawn.
     if (!widget.showScrubbingThumbnailPreview || !widget.allowSeeking) return;
+    // YouTube HLS on iOS: a second AVPlayer on the same googlevideo ranges
+    // draws 401s, and video_player_avfoundation doesn't report the failed
+    // item, so the main player stays buffering forever. No preview there.
+    if (defaultTargetPlatform == TargetPlatform.iOS &&
+        widget.controller.videoUrl?.scheme == 'data') {
+      return;
+    }
     if (widget.controller.videoUrl != null) {
-      _previewController = VideoPlayerController.networkUrl(
+      _previewController = VideoPlaybackController.uri(
         widget.controller.videoUrl!,
       )..initialize();
     } else if (widget.controller.videoDataSource != null) {

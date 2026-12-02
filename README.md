@@ -242,17 +242,19 @@ A player given an explicit `initialVolume` keeps it. The shared volume no longer
 
 ### Known Issue: "Made for Kids" YouTube Videos
 
-Youtube videos marked as **"Made for Kids"** in YouTube Studio cannot be played using the default extraction method on mobile platforms (iOS/Android) due to API restrictions.
+Youtube videos marked as **"Made for Kids"** in YouTube Studio fall back to the muxed 360p stream on mobile. See [Which YouTube qualities play on iOS?](#which-youtube-qualities-play-on-ios).
 
 * **Solution 1:** If you own the video, uncheck the "Made for Kids" option in YouTube Studio.
 * **Solution 2:** Initialize the player with `forceYoutubeWebViewOnly: true`. This bypasses the default extraction and plays the video via WebView.
 
-### Why is there no quality selection for YouTube on iOS?
+### Which YouTube qualities play on iOS?
 
-On Android, we can handle separate Audio and Video streams provided by the API, allowing for multiple quality options.
+On iOS, direct playback uses YouTube's adaptive AVC streams, as on Android. The package hands them to AVPlayer as an HLS playlist, so `preferredQualities` and `availableQualities` work on iOS as they do on Android.
 
-* **The iOS Limitation:** The native iOS player struggles to synchronize separate Audio/Video tracks without pre-loading the entire file (causing huge delays).
-* **The Result:** On iOS, we must use a "muxed" stream (combined audio/video). The YouTube API currently provides only **one muxed stream at 360p**. Therefore, quality selection is disabled on iOS as there are no other combined streams available to switch to.
+Two cases fall back to the muxed 360p stream, as on Android:
+
+* **Videos that the visionOS client refuses**, such as restricted or "Made for Kids" videos.
+* **Videos whose stream index can't be read.**
 
 ### Why don't screen readers see the player on web?
 

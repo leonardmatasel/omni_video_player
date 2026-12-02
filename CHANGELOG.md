@@ -4,15 +4,17 @@
 
 * Removed `VideoPlayerAccessibilityTheme.controlsVisibleLabel`.
 * Requires Flutter >=3.47 / Dart >=3.13: Material widgets now come from `package:material_ui`.
-* `controller.playbackSpeed = x` is now `await controller.setPlaybackSpeed(x)` (since 3.7.0).
+* `controller.playbackSpeed = x` is now `await controller.setPlaybackSpeed(x)`.
 
 ✨ **New Features**
 
-* Accessibility: TalkBack, VoiceOver and web screen readers get named buttons with their state, an adjustable seek bar and modal menus; with a screen reader on, the controls stay visible. New labels in `VideoPlayerAccessibilityTheme`: `loadingLabel`, `thumbnailLabel`, `seekBarLabel`, `volumeSliderLabel`.
+* Accessibility: TalkBack, VoiceOver and web screen readers get named buttons with their state, an adjustable seek bar and modal menus; with a screen reader on, the controls stay visible (not YouTube and Vimeo on web, which use their own player). New labels in `VideoPlayerAccessibilityTheme`: `loadingLabel`, `thumbnailLabel`, `seekBarLabel`, `volumeSliderLabel`.
 * Keyboard: Space/K, ←/→, ↑/↓, M, F, Esc and Tab between buttons, once the player has the focus (not YouTube and Vimeo on web, which use their own player).
 * Reduced motion is honoured on Android, iOS and web.
 * Fullscreen grows from the video's spot in the page and shrinks back into it.
 * `VideoPlayerLabelTheme.videoUnavailableMessage` is the text shown for a private or removed YouTube video.
+* YouTube native player on Android: one DASH manifest with video and audio, H.264 up to 1080p, instead of a separate audio track.
+* YouTube native player on iOS: adaptive H.264 streams handed to AVPlayer as HLS, so `preferredQualities` and `availableQualities` work as on Android.
 
 ⚠️ **Behaviour change**
 
@@ -26,13 +28,13 @@
 * Android back out of fullscreen no longer leaves WebView players out of the page.
 * A vertical swipe after leaving fullscreen no longer pops the page hosting the player.
 * YouTube WebView: no more pauses while entering or leaving fullscreen, and with native controls a tap shows the bar instead of toggling it.
-* Replay restarts on the chosen quality, with the separate audio track back at zero too.
+* Replay restarts on the chosen quality.
 
 # 6.1.0
 
 ✨ **New Features**
 
-* `PlayerUIVisibilityOptions.videoFit` chooses how the video fills the player, like `BoxFit` on an image: `BoxFit.cover` fills the box and crops, with no bars and no stretching. It applies to every source (network, asset, file, YouTube, Vimeo, webm) on Android, iOS and web, in normal view and fullscreen, and it is computed on the video's real size ([#55](https://github.com/leonardmatasel/omni_video_player/issues/55)).
+* `PlayerUIVisibilityOptions.videoFit` chooses how the video fills the player, like `BoxFit` on an image: `BoxFit.cover` fills the box and crops, with no bars and no stretching. It applies to every source (network, asset, file, YouTube, Vimeo, webm) on Android, iOS and web, in normal view and fullscreen (not fullscreen of YouTube and Vimeo on web, which use their own player), and it is computed on the video's real size ([#55](https://github.com/leonardmatasel/omni_video_player/issues/55)).
 * The YouTube WebView player and YouTube on web get the video's real aspect ratio (Shorts, 4:3) without blocking the load: they start at 16:9 (9:16 for `/shorts/` links) and refit once the ratio arrives. A webm reports its real size too.
 
 ⚠️ **Behaviour change**
