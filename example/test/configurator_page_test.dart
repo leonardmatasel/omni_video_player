@@ -1,8 +1,12 @@
+import 'package:example/choices.dart';
+import 'package:example/choices_store.dart';
 import 'package:example/configurator_page.dart';
 import 'package:example/sources.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 class _FakePlayer {
   final configurations = <VideoPlayerConfiguration>[];
@@ -20,11 +24,25 @@ class _FakePlayer {
 
 void main() {
   late _FakePlayer fake;
+  late ChoicesStore store;
 
-  Future<void> openPage(WidgetTester tester) async {
+  Future<void> openPage(
+    WidgetTester tester, {
+    Map<String, Object> saved = const {},
+  }) async {
     fake = _FakePlayer();
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData(saved);
+    store = ChoicesStore();
+    final choices = await store.loadChoices();
     await tester.pumpWidget(
-      MaterialApp(home: ConfiguratorPage(playerBuilder: fake.call)),
+      MaterialApp(
+        home: ConfiguratorPage(
+          store: store,
+          initialChoices: choices,
+          playerBuilder: fake.call,
+        ),
+      ),
     );
   }
 
@@ -59,6 +77,26 @@ void main() {
     );
     expect(fake.keys.last, isNot(fake.keys.first));
     expect(find.text('Apply'), findsNothing);
+  });
+
+  testWidgets('the saved source opens applied, with no bar', (tester) async {
+    final saved = const Choices().withValue('source', sourceSamples[3].id);
+    await openPage(tester, saved: {'choices': saved.toJson()});
+
+    expect(
+      fake.configurations.first.videoSourceConfiguration,
+      sourceSamples[3].build(),
+    );
+    expect(find.text('Apply'), findsNothing);
+  });
+
+  testWidgets('Apply saves the new source', (tester) async {
+    await openPage(tester);
+    await chooseSource(tester, sourceSamples[3]);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect((await store.loadChoices()).source.id, sourceSamples[3].id);
   });
 
   testWidgets('Discard hides the bar and keeps the player', (tester) async {

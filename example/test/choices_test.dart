@@ -26,6 +26,31 @@ void main() {
     expect(pending.withValue('source', null).differencesFrom(applied), 0);
   });
 
+  group('JSON', () {
+    final saved = const Choices().withValue('source', sourceSamples[3].id);
+
+    test('choices survive the round trip', () {
+      expect(Choices.fromJson(saved.toJson()), saved);
+    });
+
+    test('null, broken JSON or not an object give the defaults', () {
+      expect(Choices.fromJson(null), const Choices());
+      expect(Choices.fromJson('{'), const Choices());
+      expect(Choices.fromJson('[]'), const Choices());
+    });
+
+    test('an invalid source falls back to the default', () {
+      expect(Choices.fromJson('{"source":"nope"}'), const Choices());
+      expect(Choices.fromJson('{"source":3}'), const Choices());
+    });
+
+    test('an unknown key is ignored', () {
+      final json = '{"source":"${sourceSamples[3].id}","x":1}';
+
+      expect(Choices.fromJson(json), saved);
+    });
+  });
+
   test('the 12 sources have distinct ids', () {
     expect(sourceSamples.map((s) => s.id).toSet(), hasLength(12));
   });

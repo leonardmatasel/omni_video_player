@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:example/choices.dart';
+import 'package:example/choices_store.dart';
 import 'package:example/sources.dart';
 import 'package:example/strings/strings_en.dart';
 import 'package:example/tabs/overlay_video.dart';
@@ -6,11 +9,10 @@ import 'package:example/tabs/playlist.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 
-typedef PlayerBuilder =
-    Widget Function({
-      required Key key,
-      required VideoPlayerConfiguration configuration,
-    });
+typedef PlayerBuilder = Widget Function({
+  required Key key,
+  required VideoPlayerConfiguration configuration,
+});
 
 Widget defaultPlayer({
   required Key key,
@@ -25,10 +27,12 @@ Widget defaultPlayer({
 class ConfiguratorPage extends StatefulWidget {
   const ConfiguratorPage({
     super.key,
+    required this.store,
     this.playerBuilder = defaultPlayer,
     this.initialChoices = const Choices(),
   });
 
+  final ChoicesStore store;
   final PlayerBuilder playerBuilder;
   final Choices initialChoices;
 
@@ -45,11 +49,14 @@ class _ConfiguratorPageState extends State<ConfiguratorPage> {
   // A new key per «Apply»: the player re-initializes from scratch.
   int _generation = 0;
 
-  void _apply() => setState(() {
-    _applied = _pending;
-    _configuration = _applied.toConfiguration();
-    _generation++;
-  });
+  void _apply() {
+    setState(() {
+      _applied = _pending;
+      _configuration = _applied.toConfiguration();
+      _generation++;
+    });
+    unawaited(widget.store.saveChoices(_applied));
+  }
 
   void _openPage(String title, Widget body) => Navigator.of(context).push(
     MaterialPageRoute<void>(
