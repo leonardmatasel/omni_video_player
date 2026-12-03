@@ -1,3 +1,9 @@
+# 7.0.1
+
+📦 **Package**
+
+* The pub.dev Example tab shows a runnable example again (`example/example.md`); the example app stays in the repository and no longer ships in the package.
+
 # 7.0.0
 
 ⚠️ **Breaking changes**
