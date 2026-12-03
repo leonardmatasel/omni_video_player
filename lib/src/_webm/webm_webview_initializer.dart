@@ -4,7 +4,7 @@ import 'package:omni_video_player/src/_core/utils/omni_video_player_initializer_
 import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_player_view.dart';
 
-/// Provides a fallback Web Video player (WebM/MP4) using an InAppWebView-based approach.
+/// Provides a fallback Web Video player (WebM/MP4) in a WebView.
 /// Useful for formats not natively supported on iOS (like VP8/VP9 WebM).
 class WebmVideoWebViewInitializer
     implements IOmniVideoPlayerInitializerStrategy {

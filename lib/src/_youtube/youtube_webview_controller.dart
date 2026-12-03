@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_youtube/youtube_webview_event_handler.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart' show DurationRange;
+import 'package:webview_flutter/webview_flutter.dart';
 
 class YouTubeWebViewController extends OmniPlaybackController {
   late final VideoPlayerCallbacks callbacks;
@@ -54,12 +54,10 @@ class YouTubeWebViewController extends OmniPlaybackController {
   late final GlobalPlaybackController? _globalController;
   GlobalKey<OmniVideoPlayerInitializerState> globalKeyPlayer;
 
-  InAppWebViewController? _webViewController;
-  InAppWebViewController? get webViewController => _webViewController;
+  WebViewController? _webViewController;
 
-  void setWebViewController(InAppWebViewController controller) {
+  void setWebViewController(WebViewController controller) {
     _webViewController = controller;
-    _initJavaScriptHandlers();
   }
 
   Size _size;
@@ -134,52 +132,33 @@ class YouTubeWebViewController extends OmniPlaybackController {
       'startSeconds': 0,
       'endSeconds': null,
     };
-    await webViewController?.evaluateJavascript(
-      source: 'loadById(${jsonEncode(loadData)});',
-    );
+    await _evaluate('loadById(${jsonEncode(loadData)});');
   }
 
   String get playerId => 'Youtube$hashCode';
 
-  void _initJavaScriptHandlers() {
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'Ready',
-      callback: (_) async {
+  /// A page message `{"key": …, "data": …}` from the `OmniPlayer` channel.
+  Future<void> handleBridgeMessage(String message) async {
+    final envelope = jsonDecode(message) as Map<String, dynamic>;
+    final data = envelope['data'];
+    switch (envelope['key']) {
+      case 'Ready':
         if (!_isLoadedVideo) {
           await loadVideoById(videoId: videoId!);
           _isLoadedVideo = true;
           play(useGlobalController: false);
         }
-      },
-    );
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'StateChange',
-      callback: (args) {
-        return _eventHandler.handleStateChange(args.first);
-      },
-    );
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlayerError',
-      callback: (args) => _eventHandler.handleError(args.first),
-    );
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlaybackProgress',
-      callback: (args) {
-        _eventHandler.handlePlaybackProgress(args.first);
-      },
-    );
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlaybackRateChange',
-      callback: (args) {
-        _eventHandler.handlePlaybackRateChange(args.first);
-      },
-    );
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlaybackQualityChange',
-      callback: (args) {
-        _eventHandler.handlePlaybackQualityChange(args.first);
-      },
-    );
+      case 'StateChange':
+        await _eventHandler.handleStateChange(data);
+      case 'PlayerError':
+        _eventHandler.handleError(data);
+      case 'PlaybackProgress':
+        _eventHandler.handlePlaybackProgress(data);
+      case 'PlaybackRateChange':
+        _eventHandler.handlePlaybackRateChange(data);
+      case 'PlaybackQualityChange':
+        _eventHandler.handlePlaybackQualityChange(data);
+    }
   }
 
   @override
@@ -201,9 +180,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
     final varArgs = await _prepareData(data);
 
     if (isDisposed) return;
-    return webViewController?.evaluateJavascript(
-      source: 'player.$functionName($varArgs);',
-    );
+    return _evaluate('player.$functionName($varArgs);');
   }
 
   Future<String> runWithResult(
@@ -214,26 +191,38 @@ class YouTubeWebViewController extends OmniPlaybackController {
 
     // Coerce the JS result to a String: WKWebView can't bridge bare numbers on some
     // iOS builds and returns null instead. A String always bridges.
-    final result = await webViewController?.evaluateJavascript(
-      source: 'String(player.$functionName($varArgs));',
-    );
-    return result?.toString() ?? '';
+    return _evaluateReturning('String(player.$functionName($varArgs));');
   }
 
   /// Come [runWithResult], ma per i metodi che tornano un oggetto: il JSON.
-  Future<String> runJsonWithResult(String functionName) async {
-    final result = await webViewController?.evaluateJavascript(
-      source:
-          "(function(){try{return JSON.stringify(player.$functionName());}"
-          "catch(e){return '';}})();",
-    );
-    return result?.toString() ?? '';
+  Future<String> runJsonWithResult(String functionName) => _evaluateReturning(
+    "(function(){try{return JSON.stringify(player.$functionName());}"
+    "catch(e){return '';}})();",
+  );
+
+  /// The page's string result; '' when there is none or the evaluation throws
+  /// (iOS throws on `null`). Android sends strings JSON-encoded, with quotes.
+  Future<String> _evaluateReturning(String js) async {
+    final Object result;
+    try {
+      result = await _webViewController?.runJavaScriptReturningResult(js) ?? '';
+    } catch (e) {
+      return '';
+    }
+    if (result is String && result.startsWith('"')) {
+      try {
+        return jsonDecode(result).toString();
+      } on FormatException {
+        return result;
+      }
+    }
+    return result.toString();
   }
 
   Future<void> _evaluate(String js) async {
     if (_webViewController == null) return;
     try {
-      await _webViewController!.evaluateJavascript(source: js);
+      await _webViewController!.runJavaScript(js);
     } catch (e) {
       debugPrint('Error evaluating JS: $js\n$e');
     }
@@ -391,7 +380,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
     if (useGlobalController && _globalController != null) {
       return await _globalController.requestPlay(this);
     } else {
-      return await webViewController?.evaluateJavascript(source: 'play();');
+      return await _evaluate('play();');
     }
   }
 
@@ -423,9 +412,7 @@ class YouTubeWebViewController extends OmniPlaybackController {
       hasStarted = true;
     }
 
-    await webViewController?.evaluateJavascript(
-      source: 'seekTo(${position.inSeconds}, true);',
-    );
+    await _evaluate('seekTo(${position.inSeconds}, true);');
     if (isSeeking) _seekIssued = true;
     currentPosition = position;
 
@@ -533,14 +520,12 @@ class YouTubeWebViewController extends OmniPlaybackController {
   void mute() {
     _previousVolume = _volume;
     volume = 0;
-    run('mute');
     _globalController?.setCurrentVolume(volume, source: this);
   }
 
   @override
   void unMute() {
     volume = _previousVolume == 0 ? 1 : _previousVolume;
-    run('unMute');
     _globalController?.setCurrentVolume(volume, source: this);
   }
 

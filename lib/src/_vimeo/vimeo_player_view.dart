@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
+import 'package:omni_video_player/src/utils/player_web_view_controller.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
-/// Vimeo player embedded in an [InAppWebView]; events (play, pause, finish, seek)
+/// Vimeo player embedded in a WebView; events (play, pause, finish, seek)
 /// are driven through a [VimeoController]. [videoId] is required and must not be empty.
-class VimeoPlayerView extends StatelessWidget {
+class VimeoPlayerView extends StatefulWidget {
   /// Creates a [VimeoPlayerView] instance.
   ///
   /// Requires a non-empty [videoId] and a [VimeoController].
@@ -29,48 +31,9 @@ class VimeoPlayerView extends StatelessWidget {
   final VimeoController controller;
 
   @override
-  Widget build(BuildContext context) {
-    // NOTE: Known hot-reload issue with WebView ID reuse:
-    // https://github.com/pichillilorenzo/flutter_inappwebview/issues/2504
-    return AnimatedBuilder(
-      animation: controller,
-      // The iframe runs with controls=false: nothing in it is tappable, and an
-      // interactive WebView would just swallow the Flutter gestures above it.
-      // For the same reason it stays out of the screen reader.
-      builder: (BuildContext context, Widget? child) => ExcludeSemantics(
-        child: IgnorePointer(
-          child: InAppWebView(
-            initialSettings: InAppWebViewSettings(
-              mediaPlaybackRequiresUserGesture: false,
-              allowsInlineMediaPlayback: true,
-              useHybridComposition: true,
-              // Disable text selection / the iOS text-interaction callout at the
-              // WebView level (covers the cross-origin iframe too).
-              isTextInteractionEnabled: false,
-            ),
-            initialData: InAppWebViewInitialData(
-              data: _buildHtmlContent(),
-              baseUrl: WebUri("https://player.vimeo.com"),
-            ),
-            onConsoleMessage: (controller, consoleMessage) {
-              final message = consoleMessage.message;
-              debugPrint('Vimeo event: $message');
-              if (message.startsWith('vimeo:')) {
-                _manageVimeoPlayerEvent(message.split("vimeo:")[1].trim());
-              }
-            },
-            onWebViewCreated: (controller) {
-              this.controller.setWebViewController(controller);
-            },
-            onProgressChanged: (controller, progress) =>
-                this.controller.isBuffering = progress != 100,
-          ),
-        ),
-      ),
-    );
-  }
+  State<VimeoPlayerView> createState() => _VimeoPlayerViewState();
 
-  /// HTML embedding the Vimeo iframe, with JS listeners reporting events to Flutter via console logs.
+  /// HTML embedding the Vimeo iframe, with JS listeners reporting events on the `OmniPlayer` channel.
   String _buildHtmlContent() {
     return '''
     <!DOCTYPE html>
@@ -118,14 +81,17 @@ class VimeoPlayerView extends StatelessWidget {
           ></iframe>
         </div>
         <script>
+          function sendMessage(key, data) {
+            try { OmniPlayer.postMessage(JSON.stringify({key: key, data: data})); } catch (e) {}
+          }
           const player = new Vimeo.Player('player');
-          player.ready().then(() => console.log('vimeo:onReady'));
-          player.on('play', () => console.log('vimeo:onPlay'));
-          player.on('pause', () => console.log('vimeo:onPause'));
-          player.on('ended', () => console.log('vimeo:onFinish'));
-          player.on('seeked', () => console.log('vimeo:onSeek'));
-          player.on('timeupdate', (d) => console.log('vimeo:onTime:' + d.seconds));
-          player.on('error', () => console.log('vimeo:onError'));
+          player.ready().then(() => sendMessage('onReady'));
+          player.on('play', () => sendMessage('onPlay'));
+          player.on('pause', () => sendMessage('onPause'));
+          player.on('ended', () => sendMessage('onFinish'));
+          player.on('seeked', () => sendMessage('onSeek'));
+          player.on('timeupdate', (d) => sendMessage('onTime', d.seconds));
+          player.on('error', () => sendMessage('onError'));
         </script>
       </body>
     </html>
@@ -147,49 +113,56 @@ class VimeoPlayerView extends StatelessWidget {
         '&controls=${false}'
         '&dnt=${false}';
   }
+}
 
-  /// Handles playback-related events received from the embedded Vimeo player.
-  void _manageVimeoPlayerEvent(String event) {
-    // Real playback position from the `timeupdate` event, not a wall-clock estimate.
-    if (event.startsWith('onTime:')) {
-      final seconds = double.tryParse(event.substring('onTime:'.length));
-      if (seconds != null) controller.updatePositionFromPlayer(seconds);
-      return;
-    }
-    switch (event) {
-      case 'onReady':
-        // Setting isReady=true drains the action queue, which executes any
-        // mute/play calls that were made before the WebView was ready
-        // (e.g. from autoMuteOnStart + autoPlay via _handleVisibilityChanged).
-        controller.isReady = true;
-        break;
-      case 'onPlay':
-        controller.isPlaying = true;
-        controller.startPositionTimer();
-        break;
-      case 'onPause':
-        controller.isPlaying = false;
-        controller.stopPositionTimer();
-        break;
-      case 'onFinish':
-        controller.isPlaying = false;
-        controller.isSeeking = false;
-        // Snap to the exact end so isFinished is reliably true even though
-        // timeupdate anchors position to ~duration-ε.
-        controller.currentPosition = controller.duration;
-        controller.stopPositionTimer();
-        break;
-      case 'onSeek':
-        controller.isSeeking = false;
-        if (controller.wasPlayingBeforeSeek && !controller.isFinished) {
-          controller.isPlaying = true;
-          controller.play();
-        }
-        break;
-      case 'onError':
-        controller.options.globalKeyInitializer.currentState?.refresh();
-        controller.hasError = true;
-        break;
-    }
+class _VimeoPlayerViewState extends State<VimeoPlayerView> {
+  WebViewController? _webViewController;
+
+  @override
+  void initState() {
+    super.initState();
+    _createWebView();
+  }
+
+  Future<void> _createWebView() async {
+    final controller = await createPlayerWebViewController(
+      widget.controller.handleBridgeMessage,
+      delegate: NavigationDelegate(
+        onProgress: (progress) =>
+            widget.controller.isBuffering = progress != 100,
+      ),
+    );
+    if (!mounted) return;
+
+    widget.controller.setWebViewController(controller);
+    setState(() => _webViewController = controller);
+    await controller.loadHtmlString(
+      widget._buildHtmlContent(),
+      baseUrl: 'https://player.vimeo.com',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final webViewController = _webViewController;
+    if (webViewController == null) return const SizedBox.expand();
+
+    final platform = webViewController.platform;
+    // The iframe runs with controls=false: nothing in it is tappable, and an
+    // interactive WebView would just swallow the Flutter gestures above it.
+    // For the same reason it stays out of the screen reader.
+    return ExcludeSemantics(
+      child: IgnorePointer(
+        // Hybrid on Android: Vimeo does not show with texture composition.
+        child: platform is AndroidWebViewController
+            ? WebViewWidget.fromPlatformCreationParams(
+                params: AndroidWebViewWidgetCreationParams(
+                  controller: platform,
+                  displayWithHybridComposition: true,
+                ),
+              )
+            : WebViewWidget(controller: webViewController),
+      ),
+    );
   }
 }

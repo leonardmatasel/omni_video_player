@@ -6,7 +6,7 @@ import 'package:omni_video_player/src/_youtube/youtube_webview_player_view.dart'
 import 'package:omni_video_player/src/api/youtube_video_api.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
-/// Provides a fallback YouTube player using an InAppWebView-based approach.
+/// Provides a fallback YouTube player using a WebView-based approach.
 /// Used when the native stream initialization fails or is explicitly forced.
 class YouTubeWebViewInitializer implements IOmniVideoPlayerInitializerStrategy {
   final VideoPlayerConfiguration config;

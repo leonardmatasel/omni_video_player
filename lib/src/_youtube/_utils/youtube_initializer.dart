@@ -8,7 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 /// Handles initialization of YouTube videos using the YouTube Explode API.
-/// Falls back to an InAppWebView-based player if needed.
+/// Falls back to a WebView-based player if needed.
 class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
   final VideoPlayerConfiguration config;
   final VideoPlayerCallbacks callbacks;
@@ -42,7 +42,7 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
     try {
       final streamData = await _fetchOnDemandStream(videoId);
 
-      final controller = await _buildController(streamData, false);
+      final controller = await _buildController(streamData);
 
       _registerSharedPlayer(controller);
 
@@ -66,8 +66,8 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
         return _initializeWebViewFallback(videoId, false);
       }
 
-      // Rethrow so the initializer's normal retry handles it; the cache eviction
-      // above yields fresh URLs. No recursive refresh() from here.
+      // Rethrow so the initializer's normal retry handles it, with fresh URLs
+      // after the eviction above.
       rethrow;
     }
   }
@@ -98,13 +98,12 @@ class YouTubeInitializer implements IOmniVideoPlayerInitializerStrategy {
 
   Future<GenericPlaybackController> _buildController(
     _YouTubeStreamData data,
-    bool isLive,
   ) async {
     return GenericPlaybackController.create(
       videoUrl: data.videoUrl,
       dataSource: null,
       file: null,
-      isLive: isLive,
+      isLive: false,
       globalController: globalController,
       initialPosition: sourceConfig.initialPosition,
       initialVolume: sourceConfig.initialVolume,

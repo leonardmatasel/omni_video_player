@@ -4,9 +4,10 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'youtube_webview_controller.dart';
+import '../utils/player_web_view_controller.dart';
 import '../../omni_video_player/models/youtube_web_view_configuration.dart';
 
 /// Player parameters JSON. The interface language follows the device; subtitles
@@ -46,7 +47,7 @@ class YouTubeWebViewPlayerView extends StatefulWidget {
 }
 
 class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
-  String? _htmlContent;
+  WebViewController? _webViewController;
 
   YoutubeWebViewConfiguration get _webViewConfig =>
       widget.controller.options.videoSourceConfiguration.youtubeWebView;
@@ -54,8 +55,7 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
   /// Whether [uri] is a load the embed legitimately performs, given whether it
   /// targets the main frame. Anything else is treated as a link that navigates
   /// away from the player and is blocked.
-  bool _isAllowedNavigation(WebUri? webUri, bool isMainFrame) {
-    final uri = webUri;
+  bool _isAllowedNavigation(Uri? uri, {required bool isMainFrame}) {
     if (uri == null) return true;
     final scheme = uri.scheme;
     // Initial / in-memory loads.
@@ -101,6 +101,16 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
     return false;
   }
 
+  // Sync on purpose: an async callback makes Android reload allowed pages.
+  NavigationDecision _onNavigationRequest(NavigationRequest request) {
+    final uri = Uri.tryParse(request.url);
+    if (_isAllowedNavigation(uri, isMainFrame: request.isMainFrame)) {
+      return NavigationDecision.navigate;
+    }
+    if (uri != null) _webViewConfig.onExternalLink?.call(uri);
+    return NavigationDecision.prevent;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -122,12 +132,30 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
         .replaceAll('<<playerVars>>', buildYoutubePlayerVars())
         .replaceAll('<<pointerEvents>>', native ? 'auto' : 'none');
 
-    setState(() => _htmlContent = html);
+    final controller = await createPlayerWebViewController(
+      widget.controller.handleBridgeMessage,
+      delegate: NavigationDelegate(
+        onNavigationRequest: _onNavigationRequest,
+        onProgress: (progress) =>
+            widget.controller.isBuffering = progress != 100,
+        onPageStarted: (_) => widget.controller.isReady = false,
+        onPageFinished: (_) => widget.controller.isReady = false,
+      ),
+    );
+    if (!mounted) return;
+
+    widget.controller.setWebViewController(controller);
+    setState(() => _webViewController = controller);
+    await controller.loadHtmlString(
+      html,
+      baseUrl: 'https://youtube-nocookie.com',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_htmlContent == null) {
+    final webViewController = _webViewController;
+    if (webViewController == null) {
       return Center(child: widget.customLoader);
     }
 
@@ -138,7 +166,10 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
       child: IgnorePointer(
         ignoring:
             !native, // native mode: iframe interactive (YouTube handles taps)
-        child: InAppWebView(
+        // Default widget params: texture composition on Android, not hybrid,
+        // which stutters YouTube under the overlaid Flutter controls.
+        child: WebViewWidget(
+          controller: webViewController,
           // Native mode the iframe is live, and a platform view left to itself
           // claims every touch. Hand it the taps it needs (play/pause, YouTube's
           // double-tap) and nothing else, so a pinch stays with Flutter.
@@ -146,57 +177,7 @@ class _YouTubeWebViewPlayerViewState extends State<YouTubeWebViewPlayerView> {
               ? <Factory<OneSequenceGestureRecognizer>>{
                   Factory(() => TapGestureRecognizer()),
                 }
-              : null,
-          initialData: InAppWebViewInitialData(
-            data: _htmlContent!,
-            encoding: 'utf-8',
-            baseUrl: WebUri.uri(Uri.https('youtube-nocookie.com')),
-            mimeType: 'text/html',
-          ),
-          initialSettings: InAppWebViewSettings(
-            mediaPlaybackRequiresUserGesture: false,
-            allowsInlineMediaPlayback: true,
-            // Texture-based composition, not hybrid: hybrid forces per-frame copies
-            // under the overlaid Flutter controls, which makes YouTube playback stutter.
-            useHybridComposition: false,
-            useWideViewPort: false,
-            transparentBackground: false,
-            disableContextMenu: true,
-            supportZoom: false,
-            disableHorizontalScroll: true,
-            disableVerticalScroll: true,
-            allowsAirPlayForMediaPlayback: true,
-            allowsPictureInPictureMediaPlayback: true,
-            userAgent: '',
-            useShouldOverrideUrlLoading: true,
-            supportMultipleWindows: false,
-            javaScriptCanOpenWindowsAutomatically: false,
-            // Disable text selection / the iOS text-interaction callout
-            // (copy, look up, translate, transcribe) at the WebView level, so it
-            // also covers the cross-origin iframe that CSS can't reach.
-            isTextInteractionEnabled: false,
-          ),
-          onWebViewCreated: (webViewController) {
-            widget.controller.setWebViewController(webViewController);
-          },
-          onLoadStart: (_, _) => widget.controller.isReady = false,
-          onLoadStop: (_, _) => widget.controller.isReady = false,
-          onProgressChanged: (_, progress) =>
-              widget.controller.isBuffering = progress != 100,
-          shouldOverrideUrlLoading: (controller, navigationAction) async {
-            final uri = navigationAction.request.url;
-            final isMainFrame = navigationAction.isForMainFrame;
-            if (_isAllowedNavigation(uri, isMainFrame)) {
-              return NavigationActionPolicy.ALLOW;
-            }
-            if (uri != null) _webViewConfig.onExternalLink?.call(uri);
-            return NavigationActionPolicy.CANCEL;
-          },
-          onCreateWindow: (controller, createWindowAction) async {
-            final uri = createWindowAction.request.url;
-            if (uri != null) _webViewConfig.onExternalLink?.call(uri);
-            return false; // block popups
-          },
+              : const {},
         ),
       ),
     );

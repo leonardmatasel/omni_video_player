@@ -1,35 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_youtube/youtube_webview_controller.dart';
+import 'package:webview_flutter/webview_flutter.dart' show WebViewController;
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
-class _NoPlatform implements PlatformInAppWebViewController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-/// Registra il JavaScript inviato al player, senza handler né WebView reale.
-class _RecordingWebView extends InAppWebViewController {
-  _RecordingWebView(this.sent) : super.fromPlatform(platform: _NoPlatform());
-
-  final List<String> sent;
-
-  @override
-  void addJavaScriptHandler({
-    required String handlerName,
-    required Function callback,
-  }) {}
-
-  @override
-  Future<dynamic> evaluateJavascript({
-    required String source,
-    ContentWorld? contentWorld,
-  }) async {
-    sent.add(source);
-  }
-}
+import 'support/fake_webview_platform.dart';
 
 YouTubeWebViewController _youtube() => YouTubeWebViewController.fromVideoId(
   videoId: '123',
@@ -47,29 +24,30 @@ YouTubeWebViewController _youtube() => YouTubeWebViewController.fromVideoId(
 );
 
 void main() {
+  late FakeWebViewPlatform platform;
+
+  setUp(() => WebViewPlatform.instance = platform = FakeWebViewPlatform());
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-  test('volume su iOS: niente setVolume, solo unMute', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  List<String> sentFor(TargetPlatform target) {
+    debugDefaultTargetPlatformOverride = target;
     final youtube = _youtube();
     addTearDown(youtube.dispose);
-    final sent = <String>[];
-    youtube.setWebViewController(_RecordingWebView(sent));
+    youtube.setWebViewController(WebViewController());
 
     youtube.volume = 0.5;
 
-    expect(sent, ['player.unMute()']);
+    return platform.controller.scripts;
+  }
+
+  test('volume su iOS: niente setVolume, solo unMute', () {
+    expect(sentFor(TargetPlatform.iOS), ['player.unMute()']);
   });
 
   test('volume su Android: setVolume al livello, poi unMute', () {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    final youtube = _youtube();
-    addTearDown(youtube.dispose);
-    final sent = <String>[];
-    youtube.setWebViewController(_RecordingWebView(sent));
-
-    youtube.volume = 0.5;
-
-    expect(sent, ['player.setVolume(50.0)', 'player.unMute()']);
+    expect(sentFor(TargetPlatform.android), [
+      'player.setVolume(50.0)',
+      'player.unMute()',
+    ]);
   });
 }

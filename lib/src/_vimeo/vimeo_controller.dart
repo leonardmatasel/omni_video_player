@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart'
     show OmniVideoPlayerInitializerState;
 import 'package:omni_video_player/omni_video_player/controllers/global_playback_controller.dart';
@@ -14,6 +14,7 @@ import 'package:omni_video_player/omni_video_player/models/video_source_configur
 import 'package:omni_video_player/omni_video_player/models/video_source_type.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 class VimeoController extends OmniPlaybackController {
   @override
@@ -25,7 +26,7 @@ class VimeoController extends OmniPlaybackController {
   @override
   final String? videoDataSource = null;
 
-  InAppWebViewController? _webViewController;
+  WebViewController? _webViewController;
 
   bool _isPlaying = false;
   bool _isReady = false;
@@ -343,7 +344,7 @@ class VimeoController extends OmniPlaybackController {
   Future<void> _evaluate(String js) async {
     if (_webViewController == null) return;
     try {
-      await _webViewController!.evaluateJavascript(source: js);
+      await _webViewController!.runJavaScript(js);
     } catch (e) {
       debugPrint('Error evaluating JS: $js\n$e');
     }
@@ -394,7 +395,55 @@ class VimeoController extends OmniPlaybackController {
     _positionTimer?.cancel();
   }
 
-  void setWebViewController(InAppWebViewController? controller) {
+  /// Handles a `{key, data}` event sent by the embedded Vimeo player.
+  void handleBridgeMessage(String message) {
+    debugPrint('Vimeo event: $message');
+    final event = jsonDecode(message) as Map<String, dynamic>;
+    switch (event['key']) {
+      // Real playback position from the `timeupdate` event, not a wall-clock estimate.
+      case 'onTime':
+        final seconds = event['data'];
+        if (seconds is num) {
+          updatePositionFromPlayer(seconds.toDouble());
+        }
+        break;
+      case 'onReady':
+        // Setting isReady=true drains the action queue, which executes any
+        // mute/play calls that were made before the WebView was ready
+        // (e.g. from autoMuteOnStart + autoPlay via _handleVisibilityChanged).
+        isReady = true;
+        break;
+      case 'onPlay':
+        isPlaying = true;
+        startPositionTimer();
+        break;
+      case 'onPause':
+        isPlaying = false;
+        stopPositionTimer();
+        break;
+      case 'onFinish':
+        isPlaying = false;
+        isSeeking = false;
+        // Snap to the exact end so isFinished is reliably true even though
+        // timeupdate anchors position to ~duration-ε.
+        currentPosition = duration;
+        stopPositionTimer();
+        break;
+      case 'onSeek':
+        isSeeking = false;
+        if (wasPlayingBeforeSeek && !isFinished) {
+          isPlaying = true;
+          play();
+        }
+        break;
+      case 'onError':
+        options.globalKeyInitializer.currentState?.refresh();
+        hasError = true;
+        break;
+    }
+  }
+
+  void setWebViewController(WebViewController? controller) {
     _webViewController = controller;
   }
 

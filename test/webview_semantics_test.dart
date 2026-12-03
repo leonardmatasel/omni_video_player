@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
@@ -9,29 +8,10 @@ import 'package:omni_video_player/src/_webm/webm_webview_controller.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_player_view.dart';
 import 'package:omni_video_player/src/_youtube/youtube_webview_controller.dart';
 import 'package:omni_video_player/src/_youtube/youtube_webview_player_view.dart';
+import 'package:webview_flutter/webview_flutter.dart'
+    show WebViewPlatform, WebViewWidget;
 
-/// Stands in for the native WebView: a node the screen reader can reach.
-class _FakeWebViewPlatform extends InAppWebViewPlatform {
-  @override
-  PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
-    PlatformInAppWebViewWidgetCreationParams params,
-  ) => _FakeWebView(params);
-}
-
-class _FakeWebView extends PlatformInAppWebViewWidget {
-  _FakeWebView(super.params) : super.implementation();
-
-  @override
-  Widget build(BuildContext context) =>
-      Semantics(label: 'web page', child: const SizedBox.expand());
-
-  @override
-  T controllerFromPlatform<T>(PlatformInAppWebViewController controller) =>
-      throw UnimplementedError();
-
-  @override
-  void dispose() {}
-}
+import 'support/fake_webview_platform.dart';
 
 VideoPlayerConfiguration _config({bool useNativeControls = true}) =>
     VideoPlayerConfiguration(
@@ -70,7 +50,7 @@ Widget _youtubeView(YouTubeWebViewController controller) =>
 
 void main() {
   setUp(() {
-    InAppWebViewPlatform.instance = _FakeWebViewPlatform();
+    WebViewPlatform.instance = FakeWebViewPlatform();
     rootBundle.clear(); // a cached load from another test never completes here
   });
 
@@ -96,7 +76,7 @@ void main() {
 
     await _show(tester, _youtubeView(controller));
 
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsOneWidget);
     expect(find.semantics.byLabel('web page'), findsNothing);
     handle.dispose();
   });
@@ -113,7 +93,7 @@ void main() {
 
     await _show(tester, _youtubeView(controller));
 
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsOneWidget);
     expect(find.semantics.byLabel('web page'), findsNothing);
     handle.dispose();
   });
@@ -123,7 +103,7 @@ void main() {
 
     await _show(tester, _youtubeView(_youtube(useNativeControls: false)));
 
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsOneWidget);
     expect(find.semantics.byLabel('web page'), findsNothing);
     handle.dispose();
   });
@@ -151,7 +131,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsOneWidget);
     expect(find.semantics.byLabel('web page'), findsNothing);
     handle.dispose();
   });
@@ -178,7 +158,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(InAppWebView), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsOneWidget);
     expect(find.semantics.byLabel('web page'), findsNothing);
     handle.dispose();
   });

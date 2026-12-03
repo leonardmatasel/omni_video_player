@@ -12,7 +12,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// ## Example usage of levels:
 /// - 0: Main video (widget.child)
-/// - 1: CustomOverlayLayer (default) / Transparent layer for tap detection (e.g., InAppWebView)
+/// - 1: CustomOverlayLayer (default) / Transparent layer for tap detection (e.g., a WebView)
 /// - 2: Double tap area for rewind/forward gestures (GestureDetector)
 /// - 3: Skip indicator with fade out animation
 /// - 4: Bottom control bar with gradient and playback controls

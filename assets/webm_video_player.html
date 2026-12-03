@@ -23,11 +23,15 @@
 <script>
     var player = document.getElementById('player');
 
+    function sendMessage(key, data) {
+        try { OmniPlayer.postMessage(JSON.stringify({key: key, data: data})); } catch (e) {}
+    }
+
     // --- Event Listeners to notify Flutter ---
 
     // Video pronto e metadati caricati (durata)
     player.addEventListener('loadedmetadata', function() {
-        window.flutter_inappwebview.callHandler('Ready', {
+        sendMessage('Ready', {
             duration: player.duration,
             width: player.videoWidth,
             height: player.videoHeight
@@ -36,53 +40,48 @@
 
     // Cambio stato Play/Pause
     player.addEventListener('play', function() {
-        window.flutter_inappwebview.callHandler('StateChange', 'playing');
+        sendMessage('StateChange', 'playing');
     });
     player.addEventListener('pause', function() {
-        window.flutter_inappwebview.callHandler('StateChange', 'paused');
+        sendMessage('StateChange', 'paused');
     });
     player.addEventListener('ended', function() {
-        window.flutter_inappwebview.callHandler('StateChange', 'ended');
+        sendMessage('StateChange', 'ended');
     });
 
     // Buffering
     player.addEventListener('waiting', function() {
-        window.flutter_inappwebview.callHandler('StateChange', 'buffering');
+        sendMessage('StateChange', 'buffering');
     });
     player.addEventListener('playing', function() {
         // Fired when playback is ready to start after buffering or seeking
-        window.flutter_inappwebview.callHandler('StateChange', 'playing');
+        sendMessage('StateChange', 'playing');
     });
 
     // Progresso (include la durata: per i WebM diventa nota dopo, non a
     // loadedmetadata, quindi la riportiamo di continuo per correggerla)
-    player.addEventListener('timeupdate', function() {
-        window.flutter_inappwebview.callHandler('PlaybackProgress', {
+    function sendProgress() {
+        sendMessage('PlaybackProgress', {
             currentTime: player.currentTime,
             duration: player.duration
         });
-    });
-
+    }
+    player.addEventListener('timeupdate', sendProgress);
     // La durata reale può arrivare dopo l'avvio della riproduzione
-    player.addEventListener('durationchange', function() {
-        window.flutter_inappwebview.callHandler('PlaybackProgress', {
-            currentTime: player.currentTime,
-            duration: player.duration
-        });
-    });
+    player.addEventListener('durationchange', sendProgress);
 
     // Errori
     player.addEventListener('error', function() {
-        window.flutter_inappwebview.callHandler('PlayerError', player.error ? player.error.message : 'Unknown error');
+        sendMessage('PlayerError', player.error ? player.error.message : 'Unknown error');
     });
     // Con un <source>, un URL rotto o un formato non supportato fa error sul <source>, non sul <video>
     var source = player.querySelector('source');
     source.addEventListener('error', function() {
-        window.flutter_inappwebview.callHandler('PlayerError', 'Source failed to load');
+        sendMessage('PlayerError', 'Source failed to load');
     });
 
     player.addEventListener('seeked', function() {
-        window.flutter_inappwebview.callHandler('Seeked');
+        sendMessage('Seeked');
     });
 
     // --- Control Functions called by Flutter ---
@@ -92,7 +91,7 @@
         var p = player.play();
         if (p) p.catch(function(e) {
             if (e.name === 'NotSupportedError') {
-                window.flutter_inappwebview.callHandler('PlayerError', e.message);
+                sendMessage('PlayerError', e.message);
             } else if (e.name !== 'AbortError') {
                 console.log('play() rejected: ' + e.name);
             }

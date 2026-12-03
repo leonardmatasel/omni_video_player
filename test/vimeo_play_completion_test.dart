@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import 'support/fake_webview_platform.dart';
 
 VideoPlayerConfiguration _config() => VideoPlayerConfiguration(
   videoSourceConfiguration: VideoSourceConfiguration.network(
@@ -24,31 +26,16 @@ VimeoController _vimeo() => VimeoController.create(
   options: _config(),
 );
 
-class _NoPlatform implements PlatformInAppWebViewController {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
-}
-
-/// A WebView whose `evaluateJavascript` answers with [onEvaluate].
-class _FakeWebView extends InAppWebViewController {
-  _FakeWebView(this.onEvaluate) : super.fromPlatform(platform: _NoPlatform());
-
-  final Future<dynamic> Function(String source) onEvaluate;
-
-  @override
-  Future<dynamic> evaluateJavascript({
-    required String source,
-    ContentWorld? contentWorld,
-  }) => onEvaluate(source);
-}
-
 void main() {
+  late FakeWebViewPlatform platform;
+  setUp(() => WebViewPlatform.instance = platform = FakeWebViewPlatform());
+
   test(
     'play() completes only once the JS play command has completed',
     () async {
       final vimeo = _vimeo();
-      final evaluated = Completer<dynamic>();
-      vimeo.setWebViewController(_FakeWebView((_) => evaluated.future));
+      platform.scriptGate = Completer<void>();
+      vimeo.setWebViewController(WebViewController());
       vimeo.isReady = true;
 
       var done = false;
@@ -56,7 +43,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(done, isFalse);
 
-      evaluated.complete(null);
+      platform.scriptGate!.complete();
       await play;
       expect(done, isTrue);
     },
@@ -66,8 +53,8 @@ void main() {
     'play() on a controller not yet ready completes only after isReady',
     () async {
       final vimeo = _vimeo();
-      final evaluated = Completer<dynamic>();
-      vimeo.setWebViewController(_FakeWebView((_) => evaluated.future));
+      platform.scriptGate = Completer<void>();
+      vimeo.setWebViewController(WebViewController());
 
       var done = false;
       final play = vimeo.play().then((_) => done = true);
@@ -78,7 +65,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(done, isFalse);
 
-      evaluated.complete(null);
+      platform.scriptGate!.complete();
       await play;
       expect(done, isTrue);
     },
@@ -88,19 +75,13 @@ void main() {
     'dispose() completes a play() queued before ready, without running it',
     () async {
       final vimeo = _vimeo();
-      final evaluated = <String>[];
-      vimeo.setWebViewController(
-        _FakeWebView((source) async {
-          evaluated.add(source);
-          return null;
-        }),
-      );
+      vimeo.setWebViewController(WebViewController());
 
       final play = vimeo.play();
       await vimeo.dispose();
       await play;
 
-      expect(evaluated, isEmpty);
+      expect(platform.controller.scripts, isEmpty);
     },
   );
 }

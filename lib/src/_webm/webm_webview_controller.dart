@@ -1,13 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:omni_video_player/omni_video_player.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_event_handler.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart' show DurationRange;
+import 'package:webview_flutter/webview_flutter.dart' show WebViewController;
 
 class WebmVideoWebViewController extends OmniPlaybackController {
   late final VideoPlayerCallbacks callbacks;
@@ -45,8 +46,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   late final GlobalPlaybackController? _globalController;
   GlobalKey<OmniVideoPlayerInitializerState> globalKeyPlayer;
 
-  InAppWebViewController? _webViewController;
-  InAppWebViewController? get webViewController => _webViewController;
+  WebViewController? _webViewController;
 
   Size _size;
 
@@ -80,50 +80,28 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     _eventHandler = WebmVideoWebViewEventHandler(this, options, callbacks);
   }
 
-  void setWebViewController(InAppWebViewController controller) {
+  void setWebViewController(WebViewController controller) {
     _webViewController = controller;
-    _initJavaScriptHandlers();
   }
 
   String get playerId => 'WebmVideo$hashCode';
 
-  void _initJavaScriptHandlers() {
-    // Handler quando il video è caricato e pronto
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'Ready',
-      callback: (args) {
-        _eventHandler.handleReady(args.isNotEmpty ? args.first : null);
-      },
-    );
-
-    // Cambio Stato (Play, Pause, Buffering)
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'StateChange',
-      callback: (args) {
-        return _eventHandler.handleStateChange(args.first);
-      },
-    );
-
-    // Errori
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlayerError',
-      callback: (args) => _eventHandler.handleError(args.first),
-    );
-
-    // Progresso Temporale
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'PlaybackProgress',
-      callback: (args) {
-        _eventHandler.handlePlaybackProgress(args.first);
-      },
-    );
-
-    webViewController?.addJavaScriptHandler(
-      handlerName: 'Seeked',
-      callback: (args) {
+  /// A page message `{"key": …, "data": …}` from the `OmniPlayer` channel.
+  Future<void> handleBridgeMessage(String message) async {
+    final envelope = jsonDecode(message) as Map<String, dynamic>;
+    final data = envelope['data'];
+    switch (envelope['key']) {
+      case 'Ready':
+        await _eventHandler.handleReady(data);
+      case 'StateChange':
+        await _eventHandler.handleStateChange(data);
+      case 'PlayerError':
+        _eventHandler.handleError(data);
+      case 'PlaybackProgress':
+        _eventHandler.handlePlaybackProgress(data);
+      case 'Seeked':
         _eventHandler.handleSeeked();
-      },
-    );
+    }
   }
 
   @override
@@ -142,7 +120,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
   Future<void> _evaluate(String js) async {
     if (_webViewController == null || isDisposed) return;
     try {
-      await _webViewController!.evaluateJavascript(source: js);
+      await _webViewController!.runJavaScript(js);
     } catch (e) {
       debugPrint('Error evaluating JS: $js\n$e');
     }
