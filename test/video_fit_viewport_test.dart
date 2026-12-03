@@ -40,18 +40,18 @@ VideoPlayerConfiguration _config(
   double? fullScreenRatio,
   Widget Function(BuildContext, Widget)? fullscreenWrapper,
 }) => VideoPlayerConfiguration(
-      videoSourceConfiguration: VideoSourceConfiguration.network(
-        videoUrl: Uri.parse('https://example.com/v.webm'),
-      ),
-      playerUIVisibilityOptions: PlayerUIVisibilityOptions(
-        showScrubbingThumbnailPreview: false,
-        videoFit: fit,
-        customAspectRatioFullScreen: fullScreenRatio,
-      ),
-      customPlayerWidgets: CustomPlayerWidgets(
-        fullscreenWrapper: fullscreenWrapper,
-      ),
-    );
+  videoSourceConfiguration: VideoSourceConfiguration.network(
+    videoUrl: Uri.parse('https://example.com/v.webm'),
+  ),
+  playerUIVisibilityOptions: PlayerUIVisibilityOptions(
+    showScrubbingThumbnailPreview: false,
+    videoFit: fit,
+    customAspectRatioFullScreen: fullScreenRatio,
+  ),
+  customPlayerWidgets: CustomPlayerWidgets(
+    fullscreenWrapper: fullscreenWrapper,
+  ),
+);
 
 const _probe = Key('probe');
 
@@ -286,11 +286,7 @@ void main() {
 
     _expectRect(
       tester.getRect(find.byType(OmniVideoPlayerViewport)),
-      Rect.fromCenter(
-        center: const Offset(400, 300),
-        width: 800,
-        height: 450,
-      ),
+      Rect.fromCenter(center: const Offset(400, 300), width: 800, height: 450),
     );
 
     await _unmountFullscreen(tester);

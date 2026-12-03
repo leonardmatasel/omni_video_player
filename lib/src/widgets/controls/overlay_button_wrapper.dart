@@ -70,9 +70,8 @@ class _OverlayButtonWrapperState extends State<OverlayButtonWrapper> {
             Positioned.fill(
               child: ModalBarrier(
                 onDismiss: _dismissOverlay,
-                semanticsLabel: MaterialLocalizations.of(
-                  context,
-                ).modalBarrierDismissLabel,
+                semanticsLabel: MaterialLocalizations.of(context)
+                    .modalBarrierDismissLabel,
               ),
             ),
             CompositedTransformFollower(

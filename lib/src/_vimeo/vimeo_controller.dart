@@ -12,6 +12,7 @@ import 'package:omni_video_player/omni_video_player/models/video_player_callback
 import 'package:omni_video_player/omni_video_player/models/video_player_configuration.dart';
 import 'package:omni_video_player/omni_video_player/models/video_source_configuration.dart';
 import 'package:omni_video_player/omni_video_player/models/video_source_type.dart';
+import 'package:omni_video_player/src/utils/player_web_view_controller.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -464,6 +465,7 @@ class VimeoController extends OmniPlaybackController {
     _positionTimer?.cancel();
     _seekFallbackTimer?.cancel();
     super.dispose();
+    await unloadPlayerWebView(_webViewController);
   }
 
   @override

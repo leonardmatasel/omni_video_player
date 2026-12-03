@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
+
 import 'dart:ui_web' as ui_web;
+
 import 'package:web/web.dart' as web;
 
 class VimeoVideoPlayer extends StatefulWidget {

@@ -30,9 +30,8 @@ class PlaybackTimeDisplay extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4.0),
       child: Text.rich(
         TextSpan(
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: theme.colors.textDefault),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: theme.colors.textDefault),
           children: [
             if (showCurrentTime)
               TextSpan(

@@ -17,10 +17,9 @@ void main() {
           DeviceOrientation.portraitUp,
         ],
       );
-      expect(
-        updated.restoreOrientationsAfterFullscreen,
-        const [DeviceOrientation.portraitUp],
-      );
+      expect(updated.restoreOrientationsAfterFullscreen, const [
+        DeviceOrientation.portraitUp,
+      ]);
       // Unrelated field is left untouched.
       expect(updated.enableOrientationLock, options.enableOrientationLock);
     });

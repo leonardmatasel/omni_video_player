@@ -47,8 +47,9 @@ void main() {
         videoUrl: Uri.parse('https://youtu.be/abc'),
       );
       final b = a.copyWith(
-        youtubeWebView:
-            const YoutubeWebViewConfiguration(useNativeControls: false),
+        youtubeWebView: const YoutubeWebViewConfiguration(
+          useNativeControls: false,
+        ),
       );
       expect(b.youtubeWebView.useNativeControls, isFalse);
       expect(a == b, isFalse);

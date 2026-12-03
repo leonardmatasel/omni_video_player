@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:omni_video_player/omni_video_player.dart';
+import 'package:omni_video_player/src/utils/player_web_view_controller.dart';
 import 'package:omni_video_player/src/_webm/webm_webview_event_handler.dart';
 import 'package:omni_video_player/src/_core/utils/open_fullscreen.dart';
 import 'package:video_player/video_player.dart' show DurationRange;
@@ -115,6 +116,7 @@ class WebmVideoWebViewController extends OmniPlaybackController {
     _seekFallbackTimer?.cancel();
     _globalController?.unregisterController(this);
     super.dispose();
+    await unloadPlayerWebView(_webViewController);
   }
 
   Future<void> _evaluate(String js) async {

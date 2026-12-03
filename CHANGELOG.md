@@ -1,4 +1,4 @@
-# Unreleased
+# 7.0.0
 
 ⚠️ **Breaking changes**
 
@@ -15,12 +15,15 @@
 * `VideoPlayerLabelTheme.videoUnavailableMessage` is the text shown for a private or removed YouTube video.
 * YouTube native player on Android: one DASH manifest with video and audio, H.264 up to 1080p, instead of a separate audio track.
 * YouTube native player on iOS: adaptive H.264 streams handed to AVPlayer as HLS, so `preferredQualities` and `availableQualities` work as on Android.
+* iOS: every plugin the package depends on is a Swift Package, so an app can build with Swift Package Manager and drop CocoaPods ([#86](https://github.com/leonardmatasel/omni_video_player/issues/86)).
 
 ⚠️ **Behaviour change**
 
 * Control bar buttons are 48×48.
 * WebView players fire `onFullScreenToggled(false)` once the exit has finished.
 * YouTube in WebView: captions follow the user's device or account setting; they stay off by default, not forced off.
+* YouTube in WebView, Vimeo and WebM on iOS run on `webview_flutter` instead of `flutter_inappwebview`.
+* YouTube native player on iOS: no thumbnail preview while scrubbing.
 * Playlist with `loop` and a single video: at its end the video replays instead of calling `PlaylistCallbacks.onPlaylistCompleted`. New `OmniPlaylistController.onReplayRequested` handles the replay.
 
 🐛 **Fixes**
@@ -29,6 +32,7 @@
 * A vertical swipe after leaving fullscreen no longer pops the page hosting the player.
 * YouTube WebView: no more pauses while entering or leaving fullscreen, and with native controls a tap shows the bar instead of toggling it.
 * Replay restarts on the chosen quality.
+* `onSeekEnd` fires once per seek, with the position the seek landed on.
 
 # 6.1.0
 

@@ -5,6 +5,8 @@ import 'package:omni_video_player/src/_vimeo/vimeo_controller.dart';
 import 'package:omni_video_player/src/_vimeo/vimeo_player_view.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
+import 'package:omni_video_player/src/utils/player_web_view_controller.dart';
+
 import 'support/fake_webview_platform.dart';
 
 late FakeWebViewPlatform _platform;
@@ -45,6 +47,15 @@ void _post(String message) =>
 
 void main() {
   setUp(() => WebViewPlatform.instance = _platform = FakeWebViewPlatform());
+
+  testWidgets('dispose unloads the page, so its audio stops', (tester) async {
+    final vimeo = _vimeo();
+    await _show(tester, vimeo);
+
+    await vimeo.dispose();
+
+    expect(_platform.controller.html, blankPlayerPage);
+  });
 
   testWidgets('onTime moves the position', (tester) async {
     final vimeo = _vimeo();

@@ -7,9 +7,8 @@ void main() {
   test('copyWith porta dietro videoFile', () {
     final file = File('/tmp/muted_loop.webm');
 
-    final config = VideoSourceConfiguration.file(
-      videoFile: file,
-    ).copyWith(autoPlay: true);
+    final config = VideoSourceConfiguration.file(videoFile: file)
+        .copyWith(autoPlay: true);
 
     // copyWith non inoltrava videoFile, quindi una config di tipo `file`
     // arrivava a FileInitializer senza file: GenericPlaybackController.create
@@ -22,14 +21,12 @@ void main() {
   test('copyWith porta dietro le altre sorgenti', () {
     final url = Uri.parse('https://example.com/v.mp4');
 
-    final network = VideoSourceConfiguration.network(
-      videoUrl: url,
-    ).copyWith(autoPlay: true);
+    final network = VideoSourceConfiguration.network(videoUrl: url)
+        .copyWith(autoPlay: true);
     expect(network.videoUrl, url);
 
-    final vimeo = VideoSourceConfiguration.vimeo(
-      videoId: '123',
-    ).copyWith(autoPlay: true);
+    final vimeo = VideoSourceConfiguration.vimeo(videoId: '123')
+        .copyWith(autoPlay: true);
     expect(vimeo.videoId, '123');
 
     final asset = VideoSourceConfiguration.asset(
@@ -48,9 +45,9 @@ void main() {
       isFalse,
     );
     expect(
-      VideoSourceConfiguration.network(
-        videoUrl: url,
-      ).copyWith(mixWithOthers: true).mixWithOthers,
+      VideoSourceConfiguration.network(videoUrl: url)
+          .copyWith(mixWithOthers: true)
+          .mixWithOthers,
       isTrue,
     );
   });

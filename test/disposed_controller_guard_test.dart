@@ -43,16 +43,19 @@ Widget _viewport(_StillController controller, double aspectRatio) =>
 void main() {
   setUp(stubVolumeControllerChannel);
 
-  test('a disposed controller takes no listener and sends no notification', () async {
-    final controller = _StillController();
-    await controller.dispose();
+  test(
+    'a disposed controller takes no listener and sends no notification',
+    () async {
+      final controller = _StillController();
+      await controller.dispose();
 
-    var notified = 0;
-    expect(() => controller.addListener(() => notified++), returnsNormally);
-    controller.notifyListeners();
+      var notified = 0;
+      expect(() => controller.addListener(() => notified++), returnsNormally);
+      controller.notifyListeners();
 
-    expect(notified, 0);
-  });
+      expect(notified, 0);
+    },
+  );
 
   testWidgets('a viewport rebuilt on a disposed controller does not throw', (
     tester,

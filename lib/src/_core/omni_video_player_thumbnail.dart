@@ -29,9 +29,9 @@ class VideoPlayerThumbnail extends StatelessWidget {
         child: Image(
           image: imageProvider,
           fit: fit,
-          semanticLabel: OmniVideoPlayerTheme.of(
-            context,
-          )!.accessibility.thumbnailLabel,
+          semanticLabel: OmniVideoPlayerTheme.of(context)!
+              .accessibility
+              .thumbnailLabel,
         ),
       ),
     );

@@ -70,9 +70,8 @@ void main() {
             // L'entry vive accanto alla route, non dentro: nessun _ModalScope
             // fra i suoi antenati.
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              Overlay.of(
-                context,
-              ).insert(OverlayEntry(builder: (_) => _player()));
+              Overlay.of(context)
+                  .insert(OverlayEntry(builder: (_) => _player()));
             });
             return const SizedBox.shrink();
           },

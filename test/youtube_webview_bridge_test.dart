@@ -10,6 +10,8 @@ import 'package:omni_video_player/src/_youtube/youtube_webview_player_view.dart'
 import 'package:webview_flutter/webview_flutter.dart' show WebViewController;
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
+import 'package:omni_video_player/src/utils/player_web_view_controller.dart';
+
 import 'support/fake_webview_platform.dart';
 
 late FakeWebViewPlatform _platform;
@@ -59,6 +61,15 @@ void main() {
   setUp(() {
     WebViewPlatform.instance = _platform = FakeWebViewPlatform();
     rootBundle.clear(); // a cached load from another test never completes here
+  });
+
+  testWidgets('dispose unloads the page, so its audio stops', (tester) async {
+    final c = _youtube();
+    await _show(tester, c);
+
+    await c.dispose();
+
+    expect(_platform.controller.html, blankPlayerPage);
   });
 
   group('page messages', () {

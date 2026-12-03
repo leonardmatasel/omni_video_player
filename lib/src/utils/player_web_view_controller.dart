@@ -32,3 +32,13 @@ Future<WebViewController> createPlayerWebViewController(
   }
   return controller;
 }
+
+const blankPlayerPage = '<html></html>';
+
+/// Unloads the player page: a WebView out of the tree lives, and plays, until
+/// its controller is collected. Best-effort, the native view may be gone.
+Future<void> unloadPlayerWebView(WebViewController? controller) async {
+  try {
+    await controller?.loadHtmlString(blankPlayerPage);
+  } catch (_) {}
+}

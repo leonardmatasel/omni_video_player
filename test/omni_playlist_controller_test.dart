@@ -5,21 +5,20 @@ import 'package:omni_video_player/omni_video_player/models/playlist_configuratio
 import 'package:omni_video_player/omni_video_player/models/video_source_configuration.dart';
 
 VideoSourceConfiguration src(String id) => VideoSourceConfiguration.network(
-      videoUrl: Uri.parse('https://example.com/$id.mp4'),
-    );
+  videoUrl: Uri.parse('https://example.com/$id.mp4'),
+);
 
 PlaylistConfiguration cfg(
   int n, {
   int initialIndex = 0,
   bool loop = false,
   bool autoAdvance = false,
-}) =>
-    PlaylistConfiguration(
-      items: [for (var i = 0; i < n; i++) src('v$i')],
-      initialIndex: initialIndex,
-      loop: loop,
-      autoAdvance: autoAdvance,
-    );
+}) => PlaylistConfiguration(
+  items: [for (var i = 0; i < n; i++) src('v$i')],
+  initialIndex: initialIndex,
+  loop: loop,
+  autoAdvance: autoAdvance,
+);
 
 void main() {
   group('linear navigation', () {
@@ -55,16 +54,19 @@ void main() {
   });
 
   group('loop', () {
-    test('next wraps at end, previous wraps at start, buttons never disable', () {
-      final c = OmniPlaylistController(configuration: cfg(3, loop: true));
-      expect(c.hasPrevious, true);
-      expect(c.hasNext, true);
-      c.jumpTo(2);
-      expect(c.next(), true);
-      expect(c.currentIndex, 0);
-      expect(c.previous(), true);
-      expect(c.currentIndex, 2);
-    });
+    test(
+      'next wraps at end, previous wraps at start, buttons never disable',
+      () {
+        final c = OmniPlaylistController(configuration: cfg(3, loop: true));
+        expect(c.hasPrevious, true);
+        expect(c.hasNext, true);
+        c.jumpTo(2);
+        expect(c.next(), true);
+        expect(c.currentIndex, 0);
+        expect(c.previous(), true);
+        expect(c.currentIndex, 2);
+      },
+    );
   });
 
   group('autoAdvance end of queue', () {

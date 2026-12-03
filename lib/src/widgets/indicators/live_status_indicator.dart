@@ -31,9 +31,8 @@ class LiveStatusIndicator extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: theme.colors.liveIndicator),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: theme.colors.liveIndicator),
           ),
         ],
       ),

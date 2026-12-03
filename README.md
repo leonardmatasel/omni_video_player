@@ -51,6 +51,7 @@ Stop juggling multiple packages for different video sources. **omni_video_player
 * ⏩ **Advanced UX**: Double-tap to seek, playback speed control (0.5x to 2.0x), and swipe gestures.
 * 🔊 **Global Sync**: Synchronize volume and mute states across multiple player instances.
 * ⛶ **Native Fullscreen**: Smooth transition to fullscreen mode on mobile.
+* ♿ **Accessible**: TalkBack, VoiceOver and web screen readers, keyboard controls and reduced motion; every label is in `VideoPlayerAccessibilityTheme`.
 
 <br>
 
@@ -79,45 +80,55 @@ Stop juggling multiple packages for different video sources. **omni_video_player
 
 ## 🛠️ Quick Start
 
-### 1. Installation
+### 1. Requirements
 
-Add this to your `pubspec.yaml`:
+| | Minimum |
+|---|---|
+| Flutter / Dart | 3.47 / 3.13 |
+| Android | `minSdk` 24 |
+| iOS | 15 (set by `video_player`) |
 
-```yaml
-dependencies:
-  omni_video_player: ^latest_version
+On iOS every plugin the package uses is a Swift Package: your app can build with Swift Package Manager and without CocoaPods.
 
+### 2. Installation
+
+```bash
+flutter pub add omni_video_player
 ```
 
-### 2. Platform Setup (Optional)
+```dart
+import 'package:omni_video_player/omni_video_player.dart';
+```
 
-Configure these only if your use case requires it:
+### 3. Platform Setup
 
-#### **Android** (`AndroidManifest.xml`)
+Only for the cases below; with `https` sources and local assets there is nothing to add.
 
-* **INTERNET**: Required for any online stream (YouTube, Vimeo, Web).
-* **Cleartext**: Required only for insecure `http` links.
+#### **Android** (`android/app/src/main/AndroidManifest.xml`)
+
+* **INTERNET**: required for any online video. Debug builds have it, release builds need it declared.
+* **Cleartext**: only for insecure `http` links.
 
 ```xml
 <manifest>
-    <uses-permission android:name="android.permission.INTERNET"/> <application android:usesCleartextTraffic="true"> ...
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:usesCleartextTraffic="true">
+        ...
     </application>
 </manifest>
-
 ```
 
-#### **iOS** (`Info.plist`)
+#### **iOS** (`ios/Runner/Info.plist`)
 
-* **Arbitrary Loads**: Required only for insecure `http` links.
+* **Arbitrary Loads**: only for insecure `http` links.
 
 ```xml
 <key>NSAppTransportSecurity</key>
 <dict>
-  <key>NSAllowsArbitraryLoads</key><true/> </dict>
-
+  <key>NSAllowsArbitraryLoads</key>
+  <true/>
+</dict>
 ```
-
-> **Note:** If you use only `https` (standard for YouTube/Vimeo) and local assets, you can skip the Cleartext/Arbitrary Loads settings.
 
 <br>
 
@@ -135,18 +146,29 @@ OmniVideoPlayer(
     ),
   ),
 )
-
 ```
 
-## 🕹️ Full Live Demo
+### Sources
 
-Want to see the player in action with all its features? We have provided a comprehensive example project.
+Every source goes through the same widget; only `videoSourceConfiguration` changes:
 
-1. **Download/Clone** this repository.
-2. Navigate to the `example/` folder.
-3. Run `lib/main.dart` on your device or emulator.
+```dart
+VideoSourceConfiguration.youtube(videoUrl: Uri.parse('https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
+VideoSourceConfiguration.vimeo(videoId: '1017406920');
+VideoSourceConfiguration.network(videoUrl: Uri.parse('https://example.com/video.m3u8')); // mp4, HLS, WebM…
+VideoSourceConfiguration.asset(videoDataSource: 'assets/video.mp4');
+VideoSourceConfiguration.file(videoFile: File('/path/to/video.mp4'));
+```
 
-This demo showcases **everything the library supports**: quality switching, source transitions, custom controls, and more. It is the best way to understand the full potential of **omni_video_player**.
+## 🕹️ Example App
+
+The [`example/`](example/) app is a configurator: pick a source, change any option, and it shows the matching Dart code ready to copy. Playlist and overlay have their own pages.
+
+```bash
+git clone https://github.com/leonardmatasel/omni_video_player.git
+cd omni_video_player/example
+flutter run
+```
 
 <br>
 
@@ -242,7 +264,7 @@ A player given an explicit `initialVolume` keeps it. The shared volume no longer
 
 ### Known Issue: "Made for Kids" YouTube Videos
 
-Youtube videos marked as **"Made for Kids"** in YouTube Studio fall back to the muxed 360p stream on mobile. See [Which YouTube qualities play on iOS?](#which-youtube-qualities-play-on-ios).
+YouTube videos marked as **"Made for Kids"** in YouTube Studio fall back to the muxed 360p stream on mobile. See [Which YouTube qualities play on iOS?](#which-youtube-qualities-play-on-ios).
 
 * **Solution 1:** If you own the video, uncheck the "Made for Kids" option in YouTube Studio.
 * **Solution 2:** Initialize the player with `forceYoutubeWebViewOnly: true`. This bypasses the default extraction and plays the video via WebView.
