@@ -4,7 +4,6 @@ import 'package:omni_video_player/src/widgets/bottom_control_bar/video_seek_bar.
 import 'package:omni_video_player/src/widgets/bottom_control_bar/volume_slider_control.dart';
 import 'package:omni_video_player/src/widgets/controls/fullscreen_toggle_button.dart';
 import 'package:omni_video_player/src/widgets/controls/video_quality_menu_button.dart';
-import 'package:omni_video_player/src/_core/omni_video_player_fullscreen.dart';
 
 import '../controls/playback_speed_menu_button.dart';
 

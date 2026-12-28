@@ -22,13 +22,15 @@ Future<void> openFullscreen(
   );
   final inline = context
       .findAncestorStateOfType<State<OmniVideoPlayerControlsOverlay>>();
+  // Once: the caller may be the shared player, which moves into the page.
+  final themes = InheritedTheme.capture(from: context, to: null);
   final entry = OverlayEntry(
     // The page is mounted under the Overlay, not under the caller: the themes
     // around the caller, the player's own among them, have to come along.
     builder: (_) => _Growth(
       route: route,
       inline: inline,
-      child: InheritedTheme.captureAll(context, page(context)),
+      child: themes.wrap(page(context)),
     ),
   );
   // Insert now, not when the route builds: the shared player moves by

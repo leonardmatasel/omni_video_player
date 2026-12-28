@@ -19,9 +19,10 @@ late FakeWebViewPlatform _platform;
 YouTubeWebViewController _youtube({
   bool useNativeControls = true,
   void Function(Uri)? onExternalLink,
+  bool isLive = false,
 }) => YouTubeWebViewController(
   duration: const Duration(seconds: 10),
-  isLive: false,
+  isLive: isLive,
   size: const Size(640, 360),
   callbacks: const VideoPlayerCallbacks(),
   options: VideoPlayerConfiguration(
@@ -114,6 +115,27 @@ void main() {
 
     expect(youtube.isBuffering, isTrue);
     expect(youtube.isReady, isFalse);
+  });
+
+  group('a live stream', () {
+    late YouTubeWebViewController live;
+
+    setUp(() {
+      live = _youtube(isLive: true)..setWebViewController(WebViewController());
+    });
+    tearDown(() => live.dispose());
+
+    test('seeks where asked', () async {
+      await live.seekTo(const Duration(seconds: 4));
+
+      expect(_platform.controller.scripts, ['seekTo(4, true);']);
+    });
+
+    test('ignores the initial position', () async {
+      await live.seekTo(Duration.zero, skipHasPlaybackStarted: true);
+
+      expect(_platform.controller.scripts, isEmpty);
+    });
   });
 
   group('results', () {

@@ -97,13 +97,18 @@ void main() {
   });
 
   group('YouTubeWebViewInitializer', () {
-    YouTubeWebViewInitializer initializer(Uri url, {Size? startSize}) {
+    YouTubeWebViewInitializer initializer(
+      Uri url, {
+      Size? startSize,
+      bool isLive = false,
+    }) {
       final source = VideoSourceConfiguration.youtube(videoUrl: url);
       return YouTubeWebViewInitializer(
         config: VideoPlayerConfiguration(videoSourceConfiguration: source),
         sourceConfig: source,
         callbacks: const VideoPlayerCallbacks(),
         startSize: startSize,
+        isLive: isLive,
       );
     }
 
@@ -159,6 +164,24 @@ void main() {
       expect(notified, 1);
       await controller.dispose();
     });
+
+    for (final (answer, expected) in [
+      (const Size(200, 150), YouTubeService.startSize(_watch)),
+      (const Size(113, 200), const Size(113, 200)),
+    ]) {
+      testWidgets('a live stream answered $answer is $expected', (
+        tester,
+      ) async {
+        final controller = await http.runWithClient(
+          () => initializer(_watch, isLive: true).initialize(),
+          () => _oembed(answer.width.toInt(), answer.height.toInt()),
+        );
+        await tester.pump();
+
+        expect(controller!.size, expected);
+        await controller.dispose();
+      });
+    }
   });
 
   group('OmniVideoPlayerInitializerFactory.getStrategy', () {

@@ -92,6 +92,7 @@ Future<(BuildContext, StateSetter)> _openFullscreen(
   _StillController controller, {
   void Function(bool)? onToggle,
   VoidCallback? onPopNext,
+  bool fromPlayer = false,
 }) async {
   final playerKey = GlobalKey();
   controller.sharedPlayerNotifier.value = _Probe(key: playerKey);
@@ -119,11 +120,16 @@ Future<(BuildContext, StateSetter)> _openFullscreen(
                       callbacks: VideoPlayerCallbacks(
                         onFullScreenToggled: _toggles.add,
                       ),
-                      child: OmniVideoPlayerViewport(
-                        controller: controller,
-                        isFullScreenDisplay: false,
-                        aspectRatio: 16 / 9,
-                        videoFit: BoxFit.contain,
+                      // Without a theme here, a page remounted by the player's
+                      // move goes unnoticed.
+                      child: IconTheme(
+                        data: const IconThemeData(),
+                        child: OmniVideoPlayerViewport(
+                          controller: controller,
+                          isFullScreenDisplay: false,
+                          aspectRatio: 16 / 9,
+                          videoFit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
@@ -136,12 +142,14 @@ Future<(BuildContext, StateSetter)> _openFullscreen(
     ),
   );
   controller.switchFullScreenMode(
-    playerContext,
+    fromPlayer ? playerKey.currentContext! : playerContext,
     pageBuilder: (_) => _fullscreenPage(controller),
     onToggle: onToggle,
   );
+  await tester.pump();
+  final page = tester.state(find.byType(OmniVideoPlayerFullscreen));
   await tester.pumpAndSettle();
-  expect(find.byType(OmniVideoPlayerFullscreen), findsOneWidget);
+  expect(tester.state(find.byType(OmniVideoPlayerFullscreen)), page);
   return (playerContext, rebuildHost);
 }
 
@@ -175,6 +183,12 @@ void main() {
     expect(find.byType(OmniVideoPlayerFullscreen), findsNothing);
     expect(find.byType(_Probe), findsOneWidget, reason: 'inline is blank');
     expect(controller.isFullScreen, isFalse);
+  });
+
+  testWidgets('opening from the shared player mounts the page once', (
+    tester,
+  ) async {
+    await _openFullscreen(tester, _StillController(), fromPlayer: true);
   });
 
   testWidgets('button exit reports onToggle(false) once, after the pop', (
