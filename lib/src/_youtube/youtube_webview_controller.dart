@@ -394,8 +394,8 @@ class YouTubeWebViewController extends OmniPlaybackController {
     Duration position, {
     skipHasPlaybackStarted = false,
   }) async {
-    if (isLive) {
-      isSeeking = false;
+    // A live stream starts at its edge, not at the initial position.
+    if (isLive && skipHasPlaybackStarted) {
       return;
     }
 
