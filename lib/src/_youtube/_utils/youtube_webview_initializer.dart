@@ -47,10 +47,15 @@ class YouTubeWebViewInitializer implements IOmniVideoPlayerInitializerStrategy {
     );
 
     // Never awaited: loading must not wait on oEmbed (#74).
-    YouTubeService.fetchVideoSize(
-      resolvedVideoId,
-      sourceConfig.videoUrl,
-    ).then((size) => controller.size = size);
+    YouTubeService.fetchVideoSize(resolvedVideoId, sourceConfig.videoUrl).then((
+      size,
+    ) {
+      // oEmbed answers 4:3 for some 16:9 live streams: only portrait is trusted.
+      if (controller.isLive && size.width > size.height) {
+        return;
+      }
+      controller.size = size;
+    });
 
     // Register the shared player after layout is complete
     WidgetsBinding.instance.addPostFrameCallback((_) {
